@@ -35,6 +35,7 @@ public static class AiringMatcher
         ArgumentNullException.ThrowIfNull(rank);
 
         var byGame = new Dictionary<string, List<GuideProgram>>(StringComparer.Ordinal);
+        var unconfirmed = new HashSet<GuideProgram>();
         foreach (var program in programs)
         {
             var league = LeagueCategories.Find(program.Genres);
@@ -43,10 +44,15 @@ public static class AiringMatcher
                 continue;
             }
 
-            var game = BestGame(program, league.Value, games);
+            var (game, confirmed) = BestGame(program, league.Value, games);
             if (game is null)
             {
                 continue;
+            }
+
+            if (!confirmed)
+            {
+                unconfirmed.Add(program);
             }
 
             if (!byGame.TryGetValue(game.Id, out var list))
@@ -65,7 +71,8 @@ public static class AiringMatcher
             .Select(g => new MatchedGame(
                 g,
                 byGame[g.Id]
-                    .OrderByDescending(p => rank(g, p))
+                    .OrderBy(p => unconfirmed.Contains(p))
+                    .ThenByDescending(p => rank(g, p))
                     .ThenBy(p => p.ChannelName, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(p => p.ChannelId, StringComparer.Ordinal)
                     .ToList()))
@@ -87,7 +94,8 @@ public static class AiringMatcher
             + (game.Venue is { Length: > 3 } venue && GuideText.ContainsWords(normalizedText, StripParenthetical(venue)) ? 2 : 0);
     }
 
-    private static ScheduledGame? BestGame(GuideProgram program, League league, IReadOnlyCollection<ScheduledGame> games)
+    // Returns the game a program shows, and whether its text confirms it (rather than a generic listing).
+    private static (ScheduledGame? Game, bool Confirmed) BestGame(GuideProgram program, League league, IReadOnlyCollection<ScheduledGame> games)
     {
         var candidates = games
             .Where(g => g.League == league
@@ -96,7 +104,7 @@ public static class AiringMatcher
             .ToList();
         if (candidates.Count == 0)
         {
-            return null;
+            return (null, false);
         }
 
         var text = GuideText.Normalize(program.Title + " " + program.EpisodeTitle + " " + program.Overview);
@@ -109,17 +117,22 @@ public static class AiringMatcher
         var runnerUp = scored.Count > 1 ? scored[1].Score : -1;
         if (best.Score >= 2 && best.Score > runnerUp)
         {
-            return best.Game;
+            return (best.Game, true);
         }
 
         // A generic listing ("NFL Football", "Live: College Football") with nothing that names a team or venue
-        // only counts when there is exactly one game it could be.
-        if (best.Score == 0 && candidates.Count == 1 && LooksLikeGenericGameTitle(program.Title, league))
+        // only counts when there is exactly one game it could be, and its description names no team from another
+        // game of the league (a channel showing a different game, or a wrong listing). It ranks below listings
+        // that name the game.
+        if (best.Score == 0
+            && candidates.Count == 1
+            && LooksLikeGenericGameTitle(program.Title, league)
+            && !games.Any(g => g.League == league && g.Id != best.Game.Id && (TeamScore(text, g.Home) == 2 || TeamScore(text, g.Away) == 2)))
         {
-            return best.Game;
+            return (best.Game, false);
         }
 
-        return null;
+        return (null, false);
     }
 
     private static int TeamScore(string text, TeamInfo team)

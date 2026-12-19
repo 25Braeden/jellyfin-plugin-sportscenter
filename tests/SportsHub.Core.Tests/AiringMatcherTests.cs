@@ -36,6 +36,19 @@ public class AiringMatcherTests
     public void Matches_generic_listing_when_only_one_game_fits()
         => Assert.Equal("401873126", MatchOne(Program("CBS", "2026-12-20T01:15Z", "2026-12-20T04:30Z", "NFL Football", "Football action.", Nfl)));
 
+    [Fact]
+    public void Skips_generic_listing_whose_description_names_another_game()
+        => Assert.Null(MatchOne(Program("CA HD: NFL NETWORK", "2026-12-20T01:15Z", "2026-12-20T04:30Z", "NFL Football", "The Seattle Seahawks visit the Philadelphia Eagles.", Nfl)));
+
+    [Fact]
+    public void Ranks_generic_listings_below_ones_that_name_the_game()
+    {
+        var generic = Program("CBS HD", "2026-12-20T01:15Z", "2026-12-20T04:30Z", "NFL Football", "Football action.", Nfl);
+        var named = Program("Local 12", "2026-12-20T01:15Z", "2026-12-20T04:30Z", "NFL Football", "Chicago Bears at Buffalo Bills.", Nfl);
+        var match = AiringMatcher.Match(AllGames(), [generic, named], (_, p) => p.ChannelName.StartsWith("CBS", System.StringComparison.Ordinal) ? 10 : 0).Single();
+        Assert.Equal(["Local 12", "CBS HD"], match.Airings.Select(a => a.ChannelName));
+    }
+
     [Theory]
     [InlineData("Seattle Seahawks vs. Philadelphia Eagles NFL Football In-Game Live Gameday")]
     [InlineData("Live: NFL Pregame Show")]
