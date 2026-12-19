@@ -14,6 +14,9 @@ public sealed class SportsHome
     /// <summary>Gets the game for the big banner, if any.</summary>
     public HomeGame? Featured { get; init; }
 
+    /// <summary>Gets the Jellyfin id of the Live Sports library, when the user may open it.</summary>
+    public string? LibraryId { get; init; }
+
     /// <summary>Gets live games by league.</summary>
     public IReadOnlyList<LeagueRow> Live { get; init; } = [];
 

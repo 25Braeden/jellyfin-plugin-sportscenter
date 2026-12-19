@@ -13,6 +13,10 @@
     <PackageReference Include="Jellyfin.Model" Version="12.2.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
+    <!-- The drawing library Jellyfin ships (Directory.Packages.props, v12.2). -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4">
+      <ExcludeAssets>runtime;native</ExcludeAssets>
+    </PackageReference>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
@@ -25,8 +29,13 @@
   <ItemGroup>
     <!-- Admin settings page (Dashboard > Plugins > Sports Hub). -->
     <EmbeddedResource Include="Configuration\configPage.html" />
+    <EmbeddedResource Include="Web\client.js" />
     <EmbeddedResource Include="Web\sports.html" />
     <EmbeddedResource Include="Web\slate.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Jellyfin.Plugin.SportsHub.Tests" />
   </ItemGroup>
 
   <ItemGroup>

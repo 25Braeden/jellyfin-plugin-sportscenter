@@ -5,7 +5,7 @@
 A Jellyfin server plugin that makes live sports in Live TV easy to find, in a modern
 streaming-app style. Built for IPTV setups where games are spread across hundreds of channels.
 
-> **Status: v0.1.3.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
+> **Status: v0.2.0.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
 > It has not been run on many real IPTV guides yet, so try it on a test server first and read
 > [Known limitations](#known-limitations).
 
@@ -62,6 +62,10 @@ Restart Jellyfin.
 2. If you use a plugin that limits which tuners each user can see (such as
    [LiveTvAccess](https://github.com/25Braeden/jellyfin-livetv-plugin)), give users the new Sports Hub tuner too.
 3. The sports home page is at `/SportsHub/Web` on your server. The **Live Sports** library appears in every Jellyfin app.
+   In the web app and the official phone apps, **Live Sports** opens the sports home (featured game, league rows,
+   starting soon) and the home screen gets an "On now in sports" row. Other apps show folders of game tiles with
+   logos and scores. To turn the web design off, use Dashboard > Plugins > Sports Hub. Nothing is written to
+   Jellyfin's web files: the plugin adds its script to the start page as it is sent.
 
 ## Known limitations
 

@@ -62,6 +62,21 @@ public class SportsHomeController : ControllerBase
     }
 
     /// <summary>
+    /// Gets the script that puts the sports design inside Jellyfin's web app. It holds no data; the games come from
+    /// <see cref="GetHome"/>, which needs a login.
+    /// </summary>
+    /// <returns>The script.</returns>
+    [HttpGet("Web/client.js")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult GetClientScript()
+    {
+        // The page asks for it with a version that changes with its content.
+        Response.Headers.CacheControl = "public, max-age=604800";
+        return File(WebClientFilter.OpenScript(), "text/javascript; charset=utf-8");
+    }
+
+    /// <summary>
     /// Gets the games the signed-in user can watch: a featured game, live games by league and games starting soon.
     /// Only channels the user may see are offered.
     /// </summary>
@@ -105,6 +120,7 @@ public class SportsHomeController : ControllerBase
         {
             Generated = now,
             Featured = featured,
+            LibraryId = _access.LibraryId(user),
             Live = LeagueInfo.All
                 .Select(l => new LeagueRow(l.DisplayName(), live.Where(g => g.League == l.DisplayName()).OrderBy(g => g.Start).ToList()))
                 .Where(r => r.Games.Count > 0)

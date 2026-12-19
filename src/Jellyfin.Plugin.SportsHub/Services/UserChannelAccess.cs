@@ -6,6 +6,7 @@ using Jellyfin.Data;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
+using MediaBrowser.Controller.Channels;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 
@@ -26,6 +27,20 @@ public sealed class UserChannelAccess
     public UserChannelAccess(ILibraryManager libraryManager)
     {
         _libraryManager = libraryManager;
+    }
+
+    /// <summary>
+    /// Gets the id of the Live Sports library for a user who may open it.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The id (32 hex characters), or <c>null</c>.</returns>
+    public string? LibraryId(User user)
+    {
+        // The same id Jellyfin gives a plugin channel (Jellyfin.LiveTv/Channels/ChannelManager.cs, GetInternalChannelId).
+        var id = _libraryManager.GetNewItemId("Channel " + LiveSportsChannel.LibraryName, typeof(Channel));
+        return _libraryManager.GetItemById(id) is Channel channel && channel.IsVisible(user)
+            ? id.ToString("N", CultureInfo.InvariantCulture)
+            : null;
     }
 
     /// <summary>

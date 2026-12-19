@@ -34,6 +34,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public string TimeZoneId { get; set; } = "America/New_York";
 
     /// <summary>
+    /// Gets or sets a value indicating whether Jellyfin's web app and the official phone apps show the sports design
+    /// in the Live Sports library and a sports row on the home screen.
+    /// </summary>
+    public bool ShowInWebClient { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether the league channel stream links answer only requests from this
     /// server itself (Jellyfin's own tuner). Keep this on: the links redirect to your provider's stream URLs.
     /// </summary>

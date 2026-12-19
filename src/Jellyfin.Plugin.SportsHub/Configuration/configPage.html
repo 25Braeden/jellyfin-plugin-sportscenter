@@ -39,6 +39,10 @@
                         <div class="fieldDescription">For game times shown in the guide, for example America/New_York.</div>
                     </div>
                     <div class="checkboxContainer">
+                        <label><input is="emby-checkbox" type="checkbox" id="ShowInWebClient" /><span>Show the sports design in the web app and phone apps</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Puts the featured game and league rows in the Live Sports library, and a sports row on the home screen. Reload Jellyfin after changing this.</div>
+                    </div>
+                    <div class="checkboxContainer">
                         <label><input is="emby-checkbox" type="checkbox" id="StreamLinksLocalOnly" /><span>Stream links answer only this server</span></label>
                         <div class="fieldDescription checkboxFieldDescription">Keep this on. The links redirect to your provider's stream addresses.</div>
                     </div>
@@ -84,6 +88,7 @@
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         numbers.concat(texts).forEach(function (k) { el(k).value = config[k]; });
+                        el('ShowInWebClient').checked = config.ShowInWebClient;
                         el('StreamLinksLocalOnly').checked = config.StreamLinksLocalOnly;
                         Dashboard.hideLoadingMsg();
                     });
@@ -102,6 +107,7 @@
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         numbers.forEach(function (k) { config[k] = parseInt(el(k).value, 10) || 0; });
                         texts.forEach(function (k) { config[k] = el(k).value; });
+                        config.ShowInWebClient = el('ShowInWebClient').checked;
                         config.StreamLinksLocalOnly = el('StreamLinksLocalOnly').checked;
                         ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);

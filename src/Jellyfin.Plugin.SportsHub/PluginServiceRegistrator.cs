@@ -1,6 +1,7 @@
 using Jellyfin.Plugin.SportsHub.Services;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.SportsHub;
@@ -19,6 +20,10 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<StreamResolver>();
         serviceCollection.AddSingleton<SlateVideo>();
         serviceCollection.AddSingleton<UserChannelAccess>();
+        serviceCollection.AddSingleton<TileService>();
+
+        // Runs before Jellyfin's own request pipeline (Jellyfin.Server/Startup.cs).
+        serviceCollection.AddSingleton<IStartupFilter, WebClientFilter>();
 
         // Jellyfin finds plugin channels through DI (Emby.Server.Implementations/Channels/ChannelManager.cs).
         serviceCollection.AddSingleton<MediaBrowser.Controller.Channels.IChannel, LiveSportsChannel>();
