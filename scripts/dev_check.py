@@ -163,6 +163,22 @@ def main():
     except urllib.error.HTTPError as e:
         print(f"Same link from outside the server: HTTP {e.code} (refused, as it should be)")
 
+    # A league channel with no game plays a "no game on" picture instead of failing.
+    empty = next((c for c in status["Channels"] if not c.get("Now")), None)
+    if empty:
+        e_slug, e_num = empty["Name"].rsplit(" ", 1)
+        e_url = next(line for line in playlist.splitlines()
+                     if line.startswith("http") and f"/{e_slug.lower().replace(' ', '-')}/{e_num}/stream" in line)
+        got = subprocess.run(["docker", "exec", CONTAINER, "curl", "-s", "-o", "/tmp/slate.ts", "--max-time", "6",
+                              "-w", "%{http_code} %{content_type} %{size_download}", e_url],
+                             capture_output=True, text=True).stdout
+        print(f"{empty['Name']} (no game) from inside the server: {got}")
+        code, ctype, size = (got.split(" ") + ["", "", "0"])[:3]
+        if code != "200" or "mp2t" not in ctype or int(size or 0) < 10000:
+            sys.exit("FAIL empty league channel did not play the no-game picture")
+    else:
+        print("Every league channel has a game, so the no-game picture was not checked")
+
     # The Live Sports library (a Jellyfin channel) for apps that can't show the web page.
     uid = auth["User"]["Id"]
     chans = need(admin.get(f"/Channels?userId={uid}"), "channels list")["Items"]

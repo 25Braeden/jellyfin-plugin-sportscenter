@@ -44,6 +44,8 @@ Until it is in a plugin repository, install it by hand:
   little behind the plugin's own plan. What actually plays on a league channel always follows the live plan.
 - A game that is on keeps the league channel it already has until it ends, so viewers are not moved
   mid-game. This memory is lost when Jellyfin restarts.
+- A league channel with no game left plays a "no game on this channel right now" picture (made with
+  Jellyfin's own ffmpeg). Someone watching it has to tune in again once a game starts (the picture says so).
 - Only NBA, NFL and college football and basketball are covered, using ESPN's public schedule.
 
 ## Development

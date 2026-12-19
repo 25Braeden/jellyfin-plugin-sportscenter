@@ -29,6 +29,7 @@ public class LeagueChannelsController : ControllerBase
 {
     private readonly SportsSnapshotService _snapshots;
     private readonly StreamResolver _resolver;
+    private readonly SlateVideo _slate;
     private readonly IServerApplicationHost _appHost;
     private readonly ILogger<LeagueChannelsController> _logger;
 
@@ -37,12 +38,14 @@ public class LeagueChannelsController : ControllerBase
     /// </summary>
     /// <param name="snapshots">The snapshot service.</param>
     /// <param name="resolver">The stream resolver.</param>
+    /// <param name="slate">The empty-channel video.</param>
     /// <param name="appHost">Instance of the <see cref="IServerApplicationHost"/> interface.</param>
     /// <param name="logger">The logger.</param>
-    public LeagueChannelsController(SportsSnapshotService snapshots, StreamResolver resolver, IServerApplicationHost appHost, ILogger<LeagueChannelsController> logger)
+    public LeagueChannelsController(SportsSnapshotService snapshots, StreamResolver resolver, SlateVideo slate, IServerApplicationHost appHost, ILogger<LeagueChannelsController> logger)
     {
         _snapshots = snapshots;
         _resolver = resolver;
+        _slate = slate;
         _appHost = appHost;
         _logger = logger;
     }
@@ -109,12 +112,12 @@ public class LeagueChannelsController : ControllerBase
     /// <param name="number">The channel number within the league.</param>
     /// <param name="key">The access key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A redirect, or 503 when nothing is on.</returns>
+    /// <returns>A redirect, or a "no game on" video when nothing is on.</returns>
     [HttpGet("{league}/{number:int}/stream")]
     [HttpHead("{league}/{number:int}/stream")]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult> GetStream([FromRoute] string league, [FromRoute] int number, [FromQuery] string? key, CancellationToken cancellationToken)
     {
         var config = Config();
@@ -133,14 +136,14 @@ public class LeagueChannelsController : ControllerBase
         var entry = channel?.At(DateTimeOffset.UtcNow);
         if (channel is null || entry is null)
         {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, "No game on this channel right now.");
+            return await Slate(cancellationToken).ConfigureAwait(false);
         }
 
         var resolved = await _resolver.ResolveAsync(entry, cancellationToken).ConfigureAwait(false);
         if (resolved is null)
         {
             _logger.LogWarning("Sports Hub: {Channel} has no playable channel for {Game}", channel.Name, entry.Match.Game.Title);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, "No playable channel for this game.");
+            return await Slate(cancellationToken).ConfigureAwait(false);
         }
 
         _logger.LogInformation("Sports Hub: {Channel} -> {Game} on {Source}", channel.Name, entry.Match.Game.Title, resolved.Value.Airing.ChannelName);
@@ -166,6 +169,18 @@ public class LeagueChannelsController : ControllerBase
         }
 
         return IPAddress.IsLoopback(remote) || remote.Equals(context.Connection.LocalIpAddress);
+    }
+
+    private async Task<ActionResult> Slate(CancellationToken cancellationToken)
+    {
+        Response.StatusCode = StatusCodes.Status200OK;
+        Response.ContentType = "video/mp2t";
+        if (!HttpMethods.IsHead(Request.Method))
+        {
+            await _slate.CopyToAsync(Response.Body, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new EmptyResult();
     }
 
     private static PluginConfiguration Config() => Plugin.Instance?.Configuration ?? new PluginConfiguration();

@@ -26,6 +26,7 @@
     <!-- Admin settings page (Dashboard > Plugins > Sports Hub). -->
     <EmbeddedResource Include="Configuration\configPage.html" />
     <EmbeddedResource Include="Web\sports.html" />
+    <EmbeddedResource Include="Web\slate.png" />
   </ItemGroup>
 
   <ItemGroup>
