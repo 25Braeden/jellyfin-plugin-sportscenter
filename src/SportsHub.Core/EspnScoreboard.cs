@@ -7,12 +7,12 @@ using System.Text.Json;
 namespace SportsHub.Core;
 
 /// <summary>
-/// Reads ESPN's public scoreboard JSON (site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard).
+/// Reads ESPN's public scoreboard JSON (site.web.api.espn.com or site.api.espn.com, /apis/site/v2/sports/{sport}/{league}/scoreboard).
 /// </summary>
 public static class EspnScoreboard
 {
     /// <summary>
-    /// Gets the scoreboard path for a league, relative to https://site.api.espn.com/apis/site/v2/sports/.
+    /// Gets the scoreboard path for a league, relative to /apis/site/v2/sports/ on an ESPN API host.
     /// </summary>
     /// <param name="league">The league.</param>
     /// <returns>The path plus any query needed to list every game, without the date.</returns>

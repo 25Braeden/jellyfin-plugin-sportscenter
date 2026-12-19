@@ -15,13 +15,22 @@ namespace Jellyfin.Plugin.SportsHub.Services;
 /// </summary>
 public sealed class EspnScheduleService : IDisposable
 {
-    private const string BaseUrl = "https://site.api.espn.com/apis/site/v2/sports/";
+    // ESPN serves the same scoreboard from two hosts. Some hosting providers' addresses are refused by one
+    // of them, so the other is tried too, and whichever answered last is tried first next time.
+    private static readonly string[] _baseUrls =
+    [
+        "https://site.web.api.espn.com/apis/site/v2/sports/",
+        "https://site.api.espn.com/apis/site/v2/sports/",
+    ];
+
+    private static readonly string _userAgent = "Jellyfin-SportsHub/" + typeof(EspnScheduleService).Assembly.GetName().Version;
     private static readonly TimeSpan _ttl = TimeSpan.FromMinutes(2);
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<EspnScheduleService> _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly Dictionary<string, (DateTimeOffset Fetched, IReadOnlyList<ScheduledGame> Games)> _cache = new(StringComparer.Ordinal);
+    private int _preferred;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="EspnScheduleService"/> class.
@@ -73,6 +82,37 @@ public sealed class EspnScheduleService : IDisposable
     /// <inheritdoc />
     public void Dispose() => _lock.Dispose();
 
+    private async Task<string> FetchAsync(string path, CancellationToken cancellationToken)
+    {
+        using var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(_userAgent);
+        var start = Volatile.Read(ref _preferred);
+        HttpRequestException? last = null;
+        for (var i = 0; i < _baseUrls.Length; i++)
+        {
+            var index = (start + i) % _baseUrls.Length;
+            try
+            {
+                var json = await client.GetStringAsync(new Uri(_baseUrls[index] + path), cancellationToken).ConfigureAwait(false);
+                if (index != start)
+                {
+                    Volatile.Write(ref _preferred, index);
+                    _logger.LogInformation("Sports Hub: using {Host} for schedules", new Uri(_baseUrls[index]).Host);
+                }
+
+                return json;
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogDebug("Sports Hub: {Host} failed: {Error}", new Uri(_baseUrls[index]).Host, ex.Message);
+                last = ex;
+            }
+        }
+
+        throw last ?? new HttpRequestException("No schedule host configured.");
+    }
+
     private async Task<IReadOnlyList<ScheduledGame>> GetDayAsync(League league, DateOnly day, CancellationToken cancellationToken)
     {
         var path = EspnScoreboard.PathFor(league) + "&dates=" + day.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
@@ -92,9 +132,7 @@ public sealed class EspnScheduleService : IDisposable
         IReadOnlyList<ScheduledGame> games;
         try
         {
-            using var client = _httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(15);
-            var json = await client.GetStringAsync(new Uri(BaseUrl + path), cancellationToken).ConfigureAwait(false);
+            var json = await FetchAsync(path, cancellationToken).ConfigureAwait(false);
             games = EspnScoreboard.Parse(json, league);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
