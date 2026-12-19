@@ -16,6 +16,15 @@ public static class LeagueChannelPlanner
     /// <summary>How long after a listed end a channel stays busy for planning.</summary>
     public static readonly TimeSpan BusyAfterEnd = TimeSpan.FromMinutes(30);
 
+    /// <summary>How far past the league's usual length a longer listing can stretch a game's slot.</summary>
+    public static readonly TimeSpan MaxExtraListing = TimeSpan.FromHours(2);
+
+    /// <summary>
+    /// How far past the league's usual length a game reported as live can hold its channel, so a status that is
+    /// never updated doesn't hold it forever.
+    /// </summary>
+    public static readonly TimeSpan MaxOvertime = TimeSpan.FromHours(3);
+
     /// <summary>
     /// Plans one league's channels.
     /// </summary>
@@ -27,8 +36,9 @@ public static class LeagueChannelPlanner
     /// now does not jump to another channel when the plan is rebuilt. Pins to channels that no longer exist,
     /// and pins for finished games, are ignored.
     /// </param>
+    /// <param name="now">The current time, so a live game that runs long keeps its channel. Optional.</param>
     /// <returns>The channels, numbered from 1. Channels with no games are still returned.</returns>
-    public static IReadOnlyList<LeagueChannel> Plan(League league, IEnumerable<MatchedGame> games, int channelCount, IReadOnlyDictionary<string, int>? pinned = null)
+    public static IReadOnlyList<LeagueChannel> Plan(League league, IEnumerable<MatchedGame> games, int channelCount, IReadOnlyDictionary<string, int>? pinned = null, DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(games);
         ArgumentOutOfRangeException.ThrowIfNegative(channelCount);
@@ -49,7 +59,7 @@ public static class LeagueChannelPlanner
             {
                 if (pinned.TryGetValue(match.Game.Id, out var number) && number >= 1 && number <= channelCount)
                 {
-                    var entry = EntryFor(match);
+                    var entry = EntryFor(match, now);
                     if (IsFree(lanes[number - 1], entry))
                     {
                         lanes[number - 1].Add(entry);
@@ -61,7 +71,7 @@ public static class LeagueChannelPlanner
 
         foreach (var match in ordered.Where(m => !placed.Contains(m.Game.Id)))
         {
-            var entry = EntryFor(match);
+            var entry = EntryFor(match, now);
             var lane = lanes.FirstOrDefault(l => IsFree(l, entry));
             lane?.Add(entry);
         }
@@ -95,12 +105,30 @@ public static class LeagueChannelPlanner
         return result;
     }
 
-    private static SlotEntry EntryFor(MatchedGame match)
+    // A listing can be much shorter than the game (a 10-minute entry before a channel's next one), so a slot lasts at
+    // least the league's usual length, and as long as the longest listing that names the game, within reason.
+    // A game still being played past that keeps its slot until shortly after "now".
+    private static SlotEntry EntryFor(MatchedGame match, DateTimeOffset? now)
     {
         var start = match.Primary.Start;
-        var end = match.Primary.End > start ? match.Primary.End : start + TimeSpan.FromHours(3);
+        var typicalEnd = start + match.Game.League.TypicalLength();
+        var end = Later(match.Primary.End, typicalEnd);
+        foreach (var airing in match.Airings.Take(match.ConfirmedCount))
+        {
+            end = Later(end, Earlier(airing.End, typicalEnd + MaxExtraListing));
+        }
+
+        if (match.Game.State == GameState.Live && now is { } moment)
+        {
+            end = Later(end, Earlier(moment + BusyAfterEnd, typicalEnd + MaxOvertime));
+        }
+
         return new SlotEntry(match, start, end);
     }
+
+    private static DateTimeOffset Later(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
+
+    private static DateTimeOffset Earlier(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;
 
     private static bool IsFree(List<SlotEntry> lane, SlotEntry entry)
         => lane.All(e => entry.End + BusyAfterEnd <= e.Start || e.End + BusyAfterEnd <= entry.Start);

@@ -25,6 +25,35 @@ public class AiringMatcherTests
         => Assert.Equal("401874296", MatchOne(Program("Sports USA: ESPN", "2026-12-19T17:10Z", "2026-12-19T20:40Z", "Live: College Football", "From Neyland Stadium in Knoxville, Tenn.", Cfb)));
 
     [Fact]
+    public void Matches_a_venue_the_guide_spells_differently_and_ranks_it_above_a_short_generic_listing()
+    {
+        var programs = new[]
+        {
+            Program("News USA: ESPN News", "2026-12-19T20:40Z", "2026-12-19T20:50Z", "Live: College Football", "All the action from college football.", Cfb),
+            Program("USA Locals: ABC", "2026-12-19T20:30Z", "2026-12-20T00:00Z", "Live: College Football", "From Darrell K. Royal - Texas Memorial Stadium in Austin, Texas.", Cfb),
+        };
+        var match = Assert.Single(AiringMatcher.Match(AllGames(), programs, (_, p) => p.ChannelName.Contains("ESPN", System.StringComparison.Ordinal) ? 10 : 0));
+        Assert.Equal("Boise St at Texas", match.Game.Title);
+        Assert.Equal("USA Locals: ABC", match.Primary.ChannelName);
+        Assert.Equal(1, match.ConfirmedCount);
+    }
+
+    [Theory]
+    [InlineData("DKR-Texas Memorial Stadium", "From Darrell K. Royal - Texas Memorial Stadium in Austin, Texas.", 2)]
+    [InlineData("Neyland Stadium", "From Neyland Stadium in Knoxville, Tenn.", 3)]
+    [InlineData("Thompson-Boling Arena at Food City Center", "From Food City Center in Knoxville, Tenn.", 2)]
+    [InlineData("Dana J. Dykhouse Stadium", "From Dykhouse Stadium in Brookings, S.D.", 2)]
+    [InlineData("DKR-Texas Memorial Stadium", "From Memorial Stadium in Champaign, Ill.", 0)]
+    [InlineData("DKR-Texas Memorial Stadium", "From Dana J. Dykhouse Stadium in Brookings, S.D.", 0)]
+    [InlineData("First National Bank Arena", "From U.S. Bank Arena in Cincinnati.", 0)]
+    [InlineData("Cameron Indoor Stadium", "From an indoor stadium.", 0)]
+    [InlineData("Lincoln Financial Field", "From Edward Jones Financial Field.", 0)]
+    [InlineData("Memorial Stadium (Champaign)", "Stadium, arena, center.", 0)]
+    [InlineData(null, "From Neyland Stadium.", 0)]
+    public void Scores_venue_names(string? venue, string text, int expected)
+        => Assert.Equal(expected, VenueMatcher.Score(GuideText.Normalize(text), venue));
+
+    [Fact]
     public void Picks_the_right_game_when_two_start_together()
         => Assert.Equal("401909540", MatchOne(Program("FOX 25 Boston", "2026-12-19T17:00Z", "2026-12-19T19:00Z", "Live: College Basketball", "From TD Garden in Boston, Mass.", Cbb)));
 

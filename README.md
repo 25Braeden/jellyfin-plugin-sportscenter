@@ -5,7 +5,7 @@
 A Jellyfin server plugin that makes live sports in Live TV easy to find, in a modern
 streaming-app style. Built for IPTV setups where games are spread across hundreds of channels.
 
-> **Status: v0.1.2.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
+> **Status: v0.1.3.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
 > It has not been run on many real IPTV guides yet, so try it on a test server first and read
 > [Known limitations](#known-limitations).
 

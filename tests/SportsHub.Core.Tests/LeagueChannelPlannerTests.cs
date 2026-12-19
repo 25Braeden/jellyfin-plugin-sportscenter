@@ -135,4 +135,58 @@ public class LeagueChannelPlannerTests
         Assert.Equal(["2", "3"], plan[0].Entries.Select(e => e.Match.Game.Id));
         Assert.Equal(["1"], plan[1].Entries.Select(e => e.Match.Game.Id));
     }
+
+    private static DateTimeOffset At(string s) => DateTimeOffset.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void A_short_listing_does_not_end_a_game_early()
+    {
+        var plan = LeagueChannelPlanner.Plan(League.Nba, [Game("1", "2026-12-20T00:00Z", "2026-12-20T00:10Z"), Game("2", "2026-12-20T02:00Z", "2026-12-20T04:30Z")], 2);
+        Assert.Equal(At("2026-12-20T02:30Z"), plan[0].Entries.Single().End);
+        Assert.Equal("1", plan[0].At(At("2026-12-20T02:00Z"))!.Match.Game.Id);
+        Assert.Equal("2", plan[1].Entries.Single().Match.Game.Id);
+    }
+
+    [Theory]
+    [InlineData(2, "2026-12-20T03:15Z")] // both listings name the game: the longer one decides
+    [InlineData(1, "2026-12-20T02:30Z")] // the longer one is generic: the usual length
+    public void The_longest_listing_that_names_the_game_sets_the_end(int confirmed, string end)
+    {
+        var game = Game("1", "2026-12-20T00:00Z", "2026-12-20T00:10Z");
+        var match = game with
+        {
+            Airings = [game.Primary, Program("long", "2026-12-20T00:00Z", "2026-12-20T03:15Z", "Live: NBA Basketball", string.Empty, Nba)],
+            ConfirmedCount = confirmed,
+        };
+        Assert.Equal(At(end), LeagueChannelPlanner.Plan(League.Nba, [match], 1)[0].Entries.Single().End);
+    }
+
+    [Fact]
+    public void An_all_day_listing_does_not_hold_the_channel_all_day()
+    {
+        var game = Game("1", "2026-12-20T00:00Z", "2026-12-20T02:30Z");
+        var match = game with
+        {
+            Airings = [game.Primary, Program("block", "2026-12-20T00:00Z", "2026-12-20T12:00Z", "Live: NBA Basketball", string.Empty, Nba)],
+            ConfirmedCount = 2,
+        };
+        Assert.Equal(At("2026-12-20T04:30Z"), LeagueChannelPlanner.Plan(League.Nba, [match], 1)[0].Entries.Single().End);
+    }
+
+    [Fact]
+    public void A_live_game_that_runs_long_keeps_its_channel_until_it_is_final()
+    {
+        MatchedGame[] Games(GameState state) => [Game("1", "2026-12-20T00:00Z", "2026-12-20T02:30Z", state), Game("2", "2026-12-20T04:00Z", "2026-12-20T06:30Z")];
+        var now = At("2026-12-20T03:55Z");
+        var pins = new System.Collections.Generic.Dictionary<string, int> { ["1"] = 1 };
+
+        Assert.Equal("1", LeagueChannelPlanner.Plan(League.Nba, Games(GameState.Live), 1, pins, now)[0].At(now)!.Match.Game.Id);
+        var two = LeagueChannelPlanner.Plan(League.Nba, Games(GameState.Live), 2, pins, now);
+        Assert.Equal(["1", "2"], two.Select(c => c.At(now)!.Match.Game.Id));
+        Assert.Equal("2", LeagueChannelPlanner.Plan(League.Nba, Games(GameState.Final), 1, pins, now)[0].At(now)!.Match.Game.Id);
+
+        // A status stuck on "live" lets go in the end.
+        var later = At("2026-12-20T09:00Z");
+        Assert.Null(LeagueChannelPlanner.Plan(League.Nba, [Game("1", "2026-12-20T00:00Z", "2026-12-20T02:30Z", GameState.Live)], 1, pins, later)[0].At(later));
+    }
 }

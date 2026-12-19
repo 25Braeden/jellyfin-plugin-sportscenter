@@ -132,7 +132,7 @@ public sealed class SportsSnapshotService : IDisposable
         {
             if (counts.TryGetValue(league, out var count))
             {
-                channels.AddRange(LeagueChannelPlanner.Plan(league, matched, count, pinned));
+                channels.AddRange(LeagueChannelPlanner.Plan(league, matched, count, pinned, now));
             }
         }
 

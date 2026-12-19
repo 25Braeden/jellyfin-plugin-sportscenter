@@ -75,23 +75,24 @@ public static class AiringMatcher
                     .ThenByDescending(p => rank(g, p))
                     .ThenBy(p => p.ChannelName, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(p => p.ChannelId, StringComparer.Ordinal)
-                    .ToList()))
+                    .ToList(),
+                byGame[g.Id].Count(p => !unconfirmed.Contains(p))))
             .ToList();
     }
 
     /// <summary>
     /// Scores how strongly a program's text names a game: 2 per team named by full name, short name or
-    /// nickname, 1 per team named only by place, and 2 for the venue.
+    /// nickname, 1 per team named only by place, 3 for the venue's full name and 2 for its distinctive last words.
     /// </summary>
     /// <param name="normalizedText">The program's title and description, from <see cref="GuideText.Normalize(string?)"/>.</param>
     /// <param name="game">The game.</param>
-    /// <returns>The score, 0 to 6.</returns>
+    /// <returns>The score, 0 to 7.</returns>
     public static int TextScore(string normalizedText, ScheduledGame game)
     {
         ArgumentNullException.ThrowIfNull(game);
         return TeamScore(normalizedText, game.Home)
             + TeamScore(normalizedText, game.Away)
-            + (game.Venue is { Length: > 3 } venue && GuideText.ContainsWords(normalizedText, StripParenthetical(venue)) ? 2 : 0);
+            + VenueMatcher.Score(normalizedText, game.Venue);
     }
 
     // Returns the game a program shows, and whether its text confirms it (rather than a generic listing).
@@ -156,11 +157,5 @@ public static class AiringMatcher
             || t == GuideText.Normalize(league.DisplayName()).Trim() + " " + sport
             || (league == League.CollegeFootball && t == "NCAA FOOTBALL")
             || (league == League.CollegeBasketball && t == "NCAA BASKETBALL");
-    }
-
-    private static string StripParenthetical(string venue)
-    {
-        var i = venue.IndexOf('(', StringComparison.Ordinal);
-        return i > 0 ? venue[..i] : venue;
     }
 }

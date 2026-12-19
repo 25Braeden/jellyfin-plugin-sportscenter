@@ -56,6 +56,20 @@ public static class LeagueInfo
     };
 
     /// <summary>
+    /// Gets how long a game usually takes on TV. Guides sometimes list only its first few minutes.
+    /// </summary>
+    /// <param name="league">The league.</param>
+    /// <returns>The length.</returns>
+    public static TimeSpan TypicalLength(this League league) => league switch
+    {
+        League.Nba => TimeSpan.FromMinutes(150),
+        League.Nfl => TimeSpan.FromMinutes(195),
+        League.CollegeFootball => TimeSpan.FromMinutes(210),
+        League.CollegeBasketball => TimeSpan.FromMinutes(120),
+        _ => throw new ArgumentOutOfRangeException(nameof(league)),
+    };
+
+    /// <summary>
     /// Finds a league by its <see cref="Slug(League)"/>.
     /// </summary>
     /// <param name="slug">The slug.</param>
