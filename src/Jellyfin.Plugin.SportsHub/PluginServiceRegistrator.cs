@@ -17,5 +17,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<GuideReader>();
         serviceCollection.AddSingleton<SportsSnapshotService>();
         serviceCollection.AddSingleton<StreamResolver>();
+        serviceCollection.AddSingleton<UserChannelAccess>();
     }
 }

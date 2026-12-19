@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Mime;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Plugin.SportsHub.Services;
+using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using SportsHub.Core;
+
+namespace Jellyfin.Plugin.SportsHub.Api;
+
+/// <summary>
+/// The Sports home page for the Jellyfin website and desktop apps, and the data behind it.
+/// </summary>
+[ApiController]
+[Route("SportsHub")]
+public class SportsHomeController : ControllerBase
+{
+    // Jellyfin.Api.Constants.InternalClaimTypes.UserId.
+    private const string UserIdClaim = "Jellyfin-UserId";
+
+    private readonly SportsSnapshotService _snapshots;
+    private readonly UserChannelAccess _access;
+    private readonly IUserManager _userManager;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SportsHomeController"/> class.
+    /// </summary>
+    /// <param name="snapshots">The snapshot service.</param>
+    /// <param name="access">The channel access service.</param>
+    /// <param name="userManager">Instance of the <see cref="IUserManager"/> interface.</param>
+    public SportsHomeController(SportsSnapshotService snapshots, UserChannelAccess access, IUserManager userManager)
+    {
+        _snapshots = snapshots;
+        _access = access;
+        _userManager = userManager;
+    }
+
+    /// <summary>
+    /// Gets the Sports home page. The page signs in with the Jellyfin website's saved login on the same server.
+    /// </summary>
+    /// <returns>The page.</returns>
+    [HttpGet("Web")]
+    [AllowAnonymous]
+    [Produces(MediaTypeNames.Text.Html)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult GetPage()
+    {
+        var stream = typeof(SportsHomeController).Assembly.GetManifestResourceStream("Jellyfin.Plugin.SportsHub.Web.sports.html");
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        using var reader = new StreamReader(stream);
+        return Content(reader.ReadToEnd(), MediaTypeNames.Text.Html);
+    }
+
+    /// <summary>
+    /// Gets the games the signed-in user can watch: a featured game, live games by league and games starting soon.
+    /// Only channels the user may see are offered.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The home page data.</returns>
+    [HttpGet("Home")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<SportsHome>> GetHome(CancellationToken cancellationToken)
+    {
+        var claim = User.FindFirst(UserIdClaim)?.Value;
+        var user = Guid.TryParse(claim, out var userId) ? _userManager.GetUserById(userId) : null;
+        if (user is null)
+        {
+            return Forbid();
+        }
+
+        var visible = _access.VisibleChannelIds(user);
+        var snapshot = await _snapshots.GetAsync(cancellationToken).ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+
+        var games = new List<HomeGame>();
+        foreach (var match in snapshot.Games)
+        {
+            var airing = match.Airings.FirstOrDefault(a => visible.Contains(a.ChannelId));
+            if (airing is null || match.Game.State == GameState.Final || match.Game.Start > now + TimeSpan.FromHours(12))
+            {
+                continue;
+            }
+
+            var leagueChannel = snapshot.Channels.FirstOrDefault(c => c.At(now)?.Match.Game.Id == match.Game.Id);
+            games.Add(HomeGame.From(match, airing, match.Airings.Count, leagueChannel?.Name));
+        }
+
+        var live = games.Where(g => g.State == "Live").ToList();
+        var featured = live.OrderByDescending(g => g.Airings).ThenBy(g => g.Start).FirstOrDefault()
+            ?? games.OrderBy(g => g.Start).FirstOrDefault();
+
+        return new SportsHome
+        {
+            Generated = now,
+            Featured = featured,
+            Live = LeagueInfo.All
+                .Select(l => new LeagueRow(l.DisplayName(), live.Where(g => g.League == l.DisplayName()).OrderBy(g => g.Start).ToList()))
+                .Where(r => r.Games.Count > 0)
+                .ToList(),
+            StartingSoon = games.Where(g => g.State == "Scheduled").OrderBy(g => g.Start).Take(20).ToList(),
+        };
+    }
+}

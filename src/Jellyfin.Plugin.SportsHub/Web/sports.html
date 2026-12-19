@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Sports</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0A0E15; color: #E8ECF3; font: 15px/1.4 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; }
+a { color: inherit; text-decoration: none; }
+.display { font-family: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; font-weight: 800; letter-spacing: .3px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 16px clamp(16px, 4vw, 56px); border-bottom: 1px solid #1C2330; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav a { padding: 10px 14px; border-radius: 8px; color: #A7B0BF; }
+nav a.on { background: #1C2330; color: #fff; font-weight: 600; }
+.hero { position: relative; overflow: hidden; min-height: 440px; display: flex; align-items: flex-end; }
+.hero .logos { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 5vw; padding-right: 7vw; }
+.hero .logos .disc { width: min(220px, 22vw); height: min(220px, 22vw); border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.hero .logos img { width: 72%; height: 72%; object-fit: contain; }
+.hero .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,14,21,.96) 0%, rgba(10,14,21,.75) 40%, rgba(10,14,21,0) 72%), linear-gradient(0deg, #0A0E15 0%, rgba(10,14,21,0) 35%); }
+.hero .info { position: relative; padding: 40px clamp(16px, 4vw, 56px) 48px; max-width: 680px; display: flex; flex-direction: column; gap: 14px; }
+.kicker { font-weight: 700; font-size: 13px; letter-spacing: 1.5px; color: #A7B0BF; text-transform: uppercase; }
+.hero h1 { margin: 0; font-size: clamp(44px, 6vw, 80px); line-height: .92; text-transform: uppercase; }
+.hero h1 small { font-size: .45em; color: #A7B0BF; vertical-align: middle; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: #C9D1DD; }
+.live { background: #E5484D; color: #fff; font-weight: 700; font-size: 12px; letter-spacing: 1px; padding: 4px 8px; border-radius: 4px; }
+.soon { background: #fff; color: #0A0E15; font-weight: 700; font-size: 12px; letter-spacing: .5px; padding: 4px 8px; border-radius: 4px; }
+.score { font-size: 26px; color: #fff; }
+.btn { display: inline-flex; align-items: center; gap: 10px; border-radius: 10px; padding: 0 26px; min-height: 52px; font-weight: 700; font-size: 17px; border: 0; cursor: pointer; }
+.btn.primary { background: #fff; color: #0A0E15; }
+main { padding: 8px clamp(16px, 4vw, 56px) 64px; display: flex; flex-direction: column; gap: 36px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { border: 0; font: 600 14px inherit; font-family: inherit; padding: 10px 18px; border-radius: 999px; cursor: pointer; min-height: 44px; background: #1C2330; color: #E8ECF3; }
+.chip.on { background: #fff; color: #0A0E15; }
+section h2 { margin: 0 0 14px; font-size: 22px; }
+section h2 span { font-weight: 500; font-size: 15px; color: #8D97A8; margin-left: 8px; }
+.row { display: flex; gap: 16px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: thin; }
+.card { flex: 0 0 300px; border-radius: 12px; overflow: hidden; background: #141A24; outline: 2px solid transparent; transition: outline-color .15s, transform .15s; }
+.card:hover, .card:focus-visible { outline-color: #fff; transform: translateY(-2px); }
+.thumb { position: relative; height: 169px; display: flex; align-items: center; justify-content: center; gap: 26px; }
+.thumb .disc { width: 66px; height: 66px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+.thumb .disc img { width: 76%; height: 76%; object-fit: contain; }
+.thumb .tag { position: absolute; top: 10px; left: 10px; }
+.thumb .ch { position: absolute; top: 10px; right: 10px; background: rgba(10,14,21,.78); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 4px; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
+.line1 { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.line1 .display { font-size: 18px; }
+.line2 { font-size: 13px; color: #8D97A8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { color: #8D97A8; padding: 40px 0; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand display" href="../web/"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="2.2" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"></rect><path d="M8 21h8M10 9l5 2.5-5 2.5z"></path></svg>LIVE SPORTS</a>
+  <nav aria-label="Live TV">
+    <a class="on" href="./Web">Sports</a>
+    <a href="../web/#/livetv?tab=1">Guide</a>
+    <a href="../web/#/livetv?tab=2">Channels</a>
+    <a href="../web/">Home</a>
+  </nav>
+</header>
+<section class="hero" id="hero" aria-label="Featured game" hidden></section>
+<main>
+  <div class="chips" id="chips" role="group" aria-label="Filter by league"></div>
+  <div id="rows"><p class="empty">Loading games…</p></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var LEAGUES = ['All', 'NBA', 'NFL', 'College Football', 'College Basketball'];
+  var state = { league: 'All', data: null };
+  var auth = credentials();
+
+  function credentials() {
+    try {
+      var c = JSON.parse(localStorage.getItem('jellyfin_credentials') || '{}');
+      var s = (c.Servers || []).filter(function (x) { return x.AccessToken && x.UserId; })[0];
+      return s ? { token: s.AccessToken, serverId: s.Id } : null;
+    } catch (e) { return null; }
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) { n.className = cls; }
+    if (text !== undefined && text !== null) { n.textContent = text; }
+    return n;
+  }
+
+  function color(hex, fallback) { return /^[0-9a-fA-F]{6}$/.test(hex || '') ? '#' + hex : fallback; }
+
+  function logo(team) {
+    var disc = el('span', 'disc');
+    if (team.Logo && /^https:\/\//.test(team.Logo)) {
+      var img = el('img');
+      img.src = team.Logo;
+      img.alt = '';
+      disc.appendChild(img);
+    } else {
+      var t = el('span', 'display', team.Abbreviation);
+      t.style.color = color(team.Color, '#333');
+      disc.appendChild(t);
+    }
+    return disc;
+  }
+
+  function split(g) {
+    return 'linear-gradient(115deg, ' + color(g.Away.Color, '#333') + ' 0 50%, ' + color(g.Home.Color, '#555') + ' 50% 100%)';
+  }
+
+  function teamName(t) { return (t.Rank ? '#' + t.Rank + ' ' : '') + t.Short; }
+
+  function time(iso) { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+
+  function watchUrl(g) {
+    return '../web/#/details?id=' + encodeURIComponent(g.ChannelId) + (auth && auth.serverId ? '&serverId=' + encodeURIComponent(auth.serverId) : '');
+  }
+
+  function card(g) {
+    var a = el('a', 'card');
+    a.href = watchUrl(g);
+    var live = g.State === 'Live';
+    a.setAttribute('aria-label', teamName(g.Away) + ' at ' + teamName(g.Home) + ', ' + (live ? 'live, ' + g.Status : 'starts ' + time(g.Start)) + ', on ' + g.ChannelName);
+    var thumb = el('div', 'thumb');
+    thumb.style.background = split(g);
+    thumb.appendChild(logo(g.Away));
+    thumb.appendChild(logo(g.Home));
+    var tag = el('span', 'tag ' + (live ? 'live' : 'soon'), live ? 'LIVE' : time(g.Start));
+    thumb.appendChild(tag);
+    thumb.appendChild(el('span', 'ch', g.LeagueChannel || g.ChannelName));
+    a.appendChild(thumb);
+    var body = el('div', 'body');
+    var l1 = el('div', 'line1');
+    l1.appendChild(el('span', null, teamName(g.Away) + ' at ' + teamName(g.Home)));
+    if (live) { l1.appendChild(el('span', 'display', (g.Away.Score || '0') + '–' + (g.Home.Score || '0'))); }
+    body.appendChild(l1);
+    body.appendChild(el('div', 'line2', g.League + ' · ' + (live ? g.Status : (g.Note || g.Venue || '')) + ' · ' + g.ChannelName));
+    a.appendChild(body);
+    return a;
+  }
+
+  function hero(g) {
+    var h = document.getElementById('hero');
+    h.textContent = '';
+    if (!g) { h.hidden = true; return; }
+    h.hidden = false;
+    h.style.background = split(g);
+    var logos = el('div', 'logos');
+    logos.setAttribute('aria-hidden', 'true');
+    logos.appendChild(logo(g.Away));
+    logos.appendChild(logo(g.Home));
+    h.appendChild(logos);
+    h.appendChild(el('div', 'shade'));
+    var info = el('div', 'info');
+    info.appendChild(el('div', 'kicker', g.League + (g.Note ? ' · ' + g.Note : ' · Featured game')));
+    var h1 = el('h1', 'display');
+    h1.appendChild(document.createTextNode(teamName(g.Away) + ' '));
+    h1.appendChild(el('small', null, 'at'));
+    h1.appendChild(el('br'));
+    h1.appendChild(document.createTextNode(teamName(g.Home)));
+    info.appendChild(h1);
+    var meta = el('div', 'meta');
+    var live = g.State === 'Live';
+    meta.appendChild(el('span', live ? 'live' : 'soon', live ? 'LIVE' : time(g.Start)));
+    if (live) {
+      meta.appendChild(el('span', 'score display', g.Away.Abbreviation + ' ' + (g.Away.Score || '0') + ' – ' + (g.Home.Score || '0') + ' ' + g.Home.Abbreviation));
+      meta.appendChild(el('span', null, g.Status));
+    }
+    meta.appendChild(el('span', null, 'on ' + g.ChannelName));
+    info.appendChild(meta);
+    var btn = el('a', 'btn primary', live ? 'Watch live' : 'Go to channel');
+    btn.href = watchUrl(g);
+    var wrap = el('div');
+    wrap.appendChild(btn);
+    info.appendChild(wrap);
+    h.appendChild(info);
+  }
+
+  function render() {
+    var chips = document.getElementById('chips');
+    chips.textContent = '';
+    LEAGUES.forEach(function (name) {
+      var b = el('button', 'chip' + (state.league === name ? ' on' : ''), name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', state.league === name ? 'true' : 'false');
+      b.addEventListener('click', function () { state.league = name; render(); });
+      chips.appendChild(b);
+    });
+
+    var rows = document.getElementById('rows');
+    rows.textContent = '';
+    var d = state.data;
+    if (!d) { return; }
+    var pick = function (g) { return state.league === 'All' || g.League === state.league; };
+    hero(state.league === 'All' ? d.Featured : (d.Live.concat([]).map(function (r) { return r.Games; }).reduce(function (a, b) { return a.concat(b); }, []).filter(pick)[0] || d.StartingSoon.filter(pick)[0]));
+
+    var any = false;
+    d.Live.filter(function (r) { return state.league === 'All' || r.League === state.league; }).forEach(function (r) {
+      rows.appendChild(section('On now', r.League, r.Games));
+      any = true;
+    });
+    var soon = d.StartingSoon.filter(pick);
+    if (soon.length) { rows.appendChild(section('Starting soon', 'Next 12 hours', soon)); any = true; }
+    if (!any) { rows.appendChild(el('p', 'empty', 'No games on your channels right now.')); }
+  }
+
+  function section(title, sub, games) {
+    var s = el('section');
+    var h2 = el('h2', null, title);
+    h2.appendChild(el('span', null, sub));
+    s.appendChild(h2);
+    var row = el('div', 'row');
+    games.forEach(function (g) { row.appendChild(card(g)); });
+    s.appendChild(row);
+    return s;
+  }
+
+  function load() {
+    if (!auth) {
+      document.getElementById('rows').textContent = '';
+      var p = el('p', 'empty', 'Sign in to Jellyfin first, then come back to this page. ');
+      var a = el('a', null, 'Sign in');
+      a.href = '../web/';
+      a.style.textDecoration = 'underline';
+      p.appendChild(a);
+      document.getElementById('rows').appendChild(p);
+      return;
+    }
+    fetch('Home', { headers: { 'Authorization': 'MediaBrowser Token="' + auth.token + '"' } })
+      .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+      .then(function (d) { state.data = d; render(); })
+      .catch(function () {
+        document.getElementById('rows').textContent = '';
+        document.getElementById('rows').appendChild(el('p', 'empty', 'Could not load games. Try signing in to Jellyfin again.'));
+      });
+  }
+
+  render();
+  load();
+  // Scores and what's on change during the evening; refresh every minute while the page is open.
+  setInterval(function () { if (!document.hidden) { load(); } }, 60000);
+})();
+</script>
+</body>
+</html>
