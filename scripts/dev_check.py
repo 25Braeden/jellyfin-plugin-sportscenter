@@ -135,9 +135,9 @@ def main():
         sys.exit("FAIL league channels missing from Live TV")
 
     status = need(admin.get("/SportsHub/Status"), "status")
-    on = [c for c in status["Channels"] if c["Now"]]
+    on = [c for c in status["Channels"] if c.get("Now")]
     for c in status["Channels"]:
-        print(f"  {c['Name']}: {c['Now'] or '-'} ({c['Source'] or ''}), {c['Games']} games")
+        print(f"  {c['Name']}: {c.get('Now') or '-'} ({c.get('Source') or ''}), {c['Games']} games")
     if not on:
         sys.exit("FAIL no league channel has a game")
 
@@ -147,7 +147,7 @@ def main():
     # Fetch a stream link the way Jellyfin's tuner does: from inside the container.
     playlist = subprocess.run(["docker", "exec", CONTAINER, "curl", "-s", status["PlaylistUrl"]],
                               capture_output=True, text=True, check=True).stdout
-    first = next(c for c in status["Channels"] if c["Now"])
+    first = on[0]
     slug_name = first["Name"].rsplit(" ", 1)
     url = next(line for line in playlist.splitlines()
                if line.startswith("http") and f"/{slug_name[0].lower().replace(' ', '-')}/{slug_name[1]}/stream" in line)

@@ -7,7 +7,9 @@ namespace SportsHub.Core;
 /// <summary>
 /// Puts each league's games onto that league's channels ("NBA 1", "NBA 2"...), like lanes: a game goes to
 /// the lowest-numbered channel that is free when it starts. A channel counts as busy for a while after a
-/// game's listed end, because games run long. Games that find no free channel are left off.
+/// game's listed end, because games run long. Games that find no free channel are left off. Finished games
+/// (final on the schedule) are skipped, so a channel moves on to a live game as soon as its game ends; among
+/// games starting together, the one on more channels (usually the bigger game) is placed first.
 /// </summary>
 public static class LeagueChannelPlanner
 {
@@ -28,7 +30,7 @@ public static class LeagueChannelPlanner
 
         var lanes = Enumerable.Range(0, channelCount).Select(_ => new List<SlotEntry>()).ToArray();
         var busyUntil = new DateTimeOffset[channelCount];
-        foreach (var match in games.Where(m => m.Game.League == league).OrderBy(m => m.Primary.Start).ThenBy(m => m.Game.Id, StringComparer.Ordinal))
+        foreach (var match in games.Where(m => m.Game.League == league).Where(m => m.Game.State != GameState.Final).OrderBy(m => m.Primary.Start).ThenByDescending(m => m.Airings.Count).ThenBy(m => m.Game.Id, StringComparer.Ordinal))
         {
             var start = match.Primary.Start;
             var end = match.Primary.End > start ? match.Primary.End : start + TimeSpan.FromHours(3);

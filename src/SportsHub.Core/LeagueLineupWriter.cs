@@ -25,7 +25,7 @@ public static class LeagueLineupWriter
     {
         League.Nba => "https://a.espncdn.com/i/teamlogos/leagues/500/nba.png",
         League.Nfl => "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png",
-        _ => "https://a.espncdn.com/i/teamlogos/leagues/500/ncaa.png",
+        _ => "https://a.espncdn.com/i/espn/misc_logos/500/ncaa.png",
     };
 
     /// <summary>
