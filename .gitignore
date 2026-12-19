@@ -1,0 +1,29 @@
+# Playlists and guides can contain provider credentials
+*.m3u
+*.m3u8
+*.xmltv
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# .NET build output
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+.vs/
+
+# Release packages (scripts/package_release.sh)
+dist/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+__pycache__/
+*.log
