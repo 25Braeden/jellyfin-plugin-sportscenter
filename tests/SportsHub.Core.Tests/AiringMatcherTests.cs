@@ -1,0 +1,80 @@
+using System.Linq;
+using SportsHub.Core;
+using Xunit;
+using static SportsHub.Core.Tests.Samples;
+
+namespace SportsHub.Core.Tests;
+
+public class AiringMatcherTests
+{
+    private static readonly ChannelRanker _ranker = new();
+
+    private static string? MatchOne(GuideProgram p)
+        => AiringMatcher.Match(AllGames(), [p], _ranker.Score).SingleOrDefault()?.Game.Id;
+
+    [Fact]
+    public void Matches_generic_listing_by_description()
+        => Assert.Equal("401873125", MatchOne(Program("CA: CTV Montreal", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "Live: NFL Football", "The Eagles host the Seahawks in Week 15 NFL action at Lincoln Financial Field.", Nfl)));
+
+    [Fact]
+    public void Matches_team_channel_title()
+        => Assert.Equal("401873125", MatchOne(Program("NFL: Philadelphia Eagles", "2026-12-19T22:00Z", "2026-12-20T01:15Z", "NFL: Philadelphia Eagles vs Seattle Seahawks", "National Football League. Seattle Seahawks at Philadelphia Eagles.", Nfl)));
+
+    [Fact]
+    public void Matches_college_game_by_venue_only()
+        => Assert.Equal("401874296", MatchOne(Program("Sports USA: ESPN", "2026-12-19T17:10Z", "2026-12-19T20:40Z", "Live: College Football", "From Neyland Stadium in Knoxville, Tenn.", Cfb)));
+
+    [Fact]
+    public void Picks_the_right_game_when_two_start_together()
+        => Assert.Equal("401909540", MatchOne(Program("FOX 25 Boston", "2026-12-19T17:00Z", "2026-12-19T19:00Z", "Live: College Basketball", "From TD Garden in Boston, Mass.", Cbb)));
+
+    [Fact]
+    public void Skips_generic_listing_when_two_games_start_together()
+        => Assert.Null(MatchOne(Program("Some Channel", "2026-12-19T17:00Z", "2026-12-19T19:00Z", "Live: College Basketball", string.Empty, Cbb)));
+
+    [Fact]
+    public void Matches_generic_listing_when_only_one_game_fits()
+        => Assert.Equal("401873126", MatchOne(Program("CBS", "2026-12-20T01:15Z", "2026-12-20T04:30Z", "NFL Football", "Football action.", Nfl)));
+
+    [Theory]
+    [InlineData("Seattle Seahawks vs. Philadelphia Eagles NFL Football In-Game Live Gameday")]
+    [InlineData("Live: NFL Pregame Show")]
+    [InlineData("Inside College Basketball")]
+    public void Skips_studio_and_betting_shows(string title)
+        => Assert.Null(MatchOne(Program("Sports USA: SportsGrid", "2026-12-19T22:00Z", "2026-12-20T01:00Z", title, "Seahawks Eagles", Nfl)));
+
+    [Fact]
+    public void Skips_replays_outside_the_game_window()
+        => Assert.Null(MatchOne(Program("Sports USA: Spectrum Sportsnet", "2026-12-20T08:00Z", "2026-12-20T10:00Z", "NBA Basketball", "The Nuggets host the Lakers in NBA regular-season play at Ball Arena.", Nba)));
+
+    [Fact]
+    public void Skips_wrong_listing_that_names_a_game_at_another_time()
+        => Assert.Null(MatchOne(Program("AR: BeIN Sport 1", "2026-12-20T02:00Z", "2026-12-20T04:00Z", "Portland vs Charlotte - NBA Season - 2026", "The 2026-27 NBA season.", Nba)));
+
+    [Fact]
+    public void Groups_airings_and_ranks_the_national_network_first()
+    {
+        var programs = new[]
+        {
+            Program("CA: CTV Montreal", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "Live: NFL Football", "The Eagles host the Seahawks.", Nfl),
+            Program("Sports USA: Fox", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "Live: NFL Football", "The Eagles host the Seahawks.", Nfl),
+            Program("ES: Fox Deportes", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "Live: NFL Football", "Seahawks en Eagles.", Nfl),
+        };
+        var match = Assert.Single(AiringMatcher.Match(AllGames(), programs, _ranker.Score));
+        Assert.Equal(3, match.Airings.Count);
+        Assert.Equal("Sports USA: Fox", match.Primary.ChannelName);
+        Assert.Equal("ES: Fox Deportes", match.Airings[^1].ChannelName);
+    }
+
+    [Fact]
+    public void Preferred_words_in_config_win()
+    {
+        var ranker = new ChannelRanker(preferred: ["Montreal"]);
+        var programs = new[]
+        {
+            Program("Sports USA: Fox", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "Live: NFL Football", "The Eagles host the Seahawks.", Nfl),
+            Program("CA: CTV Montreal", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "Live: NFL Football", "The Eagles host the Seahawks.", Nfl),
+        };
+        Assert.Equal("CA: CTV Montreal", AiringMatcher.Match(AllGames(), programs, ranker.Score).Single().Primary.ChannelName);
+    }
+}
