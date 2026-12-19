@@ -1,9 +1,13 @@
 # Sports Hub for Jellyfin
 
+<img src="assets/sportshub.png" alt="Sports Hub logo: a TV with a basketball and a live signal" width="420">
+
 A Jellyfin server plugin that makes live sports in Live TV easy to find, in a modern
 streaming-app style. Built for IPTV setups where games are spread across hundreds of channels.
 
-> Status: early development (0.1). Not ready for general use yet.
+> **Status: v0.1.0.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
+> It has not been run on many real IPTV guides yet, so try it on a test server first and read
+> [Known limitations](#known-limitations).
 
 ## What it does
 
@@ -32,11 +36,32 @@ such as LiveTvAccess: a user only sees games on channels they can watch.
 
 ## Install
 
-Until it is in a plugin repository, install it by hand:
+### Plugin catalog (recommended)
 
-1. Download `SportsHub_<version>.zip` from Releases and unzip it into your Jellyfin
-   `config/plugins/` folder, so you get `config/plugins/SportsHub_<version>/`.
-2. Restart Jellyfin, then open **Dashboard > Plugins > Sports Hub**.
+1. In **Dashboard > Plugins > Repositories**, add a repository named **Sports Hub** with this URL:
+
+   ```
+   https://raw.githubusercontent.com/25Braeden/jellyfin-plugin-sportscenter/main/manifest.json
+   ```
+
+2. Open **Catalog**, find **Sports Hub** under Live TV, install it and restart Jellyfin.
+
+The catalog entry has the plugin description, artwork and a checksum that Jellyfin verifies on download.
+
+### Manual install
+
+Download `SportsHub_<version>_jellyfin-12.2.zip` from the
+[releases page](https://github.com/25Braeden/jellyfin-plugin-sportscenter/releases) and extract it into its own
+folder, `config/plugins/SportsHub_<version>/` (the DLLs, `meta.json` and `sportshub.png` go directly inside).
+Restart Jellyfin.
+
+### Set it up
+
+1. Open **Dashboard > Plugins > Sports Hub** and press **Add league channels to Live TV**. This adds the league channel
+   tuner and guide to Live TV and starts a guide refresh.
+2. If you use a plugin that limits which tuners each user can see (such as
+   [LiveTvAccess](https://github.com/25Braeden/jellyfin-livetv-plugin)), give users the new Sports Hub tuner too.
+3. The sports home page is at `/SportsHub/Web` on your server. The **Live Sports** library appears in every Jellyfin app.
 
 ## Known limitations
 
@@ -55,12 +80,12 @@ Requires the .NET 10 SDK and Docker.
 ```sh
 dotnet build SportsHub.sln
 dotnet test SportsHub.sln
-scripts/package_release.sh   # dist/SportsHub_<version>.zip
+scripts/package_release.sh   # dist/SportsHub_<version>/ and dist/SportsHub_<version>_jellyfin-12.2.zip
 scripts/deploy_local.sh      # install into a local Jellyfin dev container and restart it
 ```
 
 `scripts/deploy_local.sh` never touches a remote server. See `docs/development.md` for the local
-test server.
+test server and `docs/catalog.md` for publishing a release.
 
 ## License
 

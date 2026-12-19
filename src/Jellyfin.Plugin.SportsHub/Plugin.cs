@@ -42,7 +42,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override Guid Id => Guid.Parse("ff4e0c5e-4e90-4d39-9731-580b3caf880b");
 
     /// <inheritdoc />
-    public override string Description => "Find live NBA, NFL and college games in Live TV.";
+    public override string Description =>
+        "Live sports for Jellyfin Live TV. Adds a sports home page to the Jellyfin website with a featured live game and rows for each league, league channels such as NBA 1 and NFL 1 that always play a live game of that league in every Jellyfin app, and a Live Sports library with game cards for Roku, Android TV and other apps. Covers NBA, NFL, college football and college basketball, using the guide you already have and ESPN's public scoreboard. Respects per-user Live TV access.";
 
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages()

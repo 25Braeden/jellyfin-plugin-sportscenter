@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="941" viewBox="0 0 1672 941">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#FF9A2E"/>
+      <stop offset="1" stop-color="#FF3D81"/>
+    </linearGradient>
+    <linearGradient id="gw" x1="480" y1="0" x2="1192" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9A2E"/>
+      <stop offset="1" stop-color="#FF3D81"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2A1450" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#05062B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1672" height="941" fill="#05062B"/>
+  <ellipse cx="836" cy="480" rx="620" ry="420" fill="url(#glow)"/>
+  <g fill="none" stroke="url(#gw)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- TV body -->
+    <rect x="508" y="232" width="656" height="500" rx="92" stroke-width="56"/>
+    <!-- antenna -->
+    <path d="M690 112 L836 234 L982 112" stroke-width="44"/>
+    <!-- legs -->
+    <path d="M610 760 L578 808 M1062 760 L1094 808" stroke-width="44"/>
+  </g>
+  <!-- ball (basketball) -->
+  <clipPath id="ball"><circle r="148"/></clipPath>
+  <g transform="translate(836 482)" fill="none" stroke-linecap="round">
+    <circle r="148" fill="url(#g)" stroke="none"/>
+    <g stroke="#05062B" stroke-width="18" clip-path="url(#ball)">
+      <path d="M-148 0 H148"/>
+      <path d="M0 -148 V148"/>
+      <path d="M-104 -105 C-50 -50 -50 50 -104 105"/>
+      <path d="M104 -105 C50 -50 50 50 104 105"/>
+    </g>
+  </g>
+  <!-- live dot with signal arcs -->
+  <circle cx="1010" cy="372" r="18" fill="#FF3D81"/>
+  <g fill="none" stroke="#FF3D81" stroke-width="14" stroke-linecap="round" opacity="0.9">
+    <path d="M1010 336 A36 36 0 0 1 1046 372"/>
+    <path d="M1010 306 A66 66 0 0 1 1076 372" opacity="0.6"/>
+  </g>
+</svg>
