@@ -27,3 +27,8 @@ dist/
 Thumbs.db
 __pycache__/
 *.log
+
+# Local dev stack (dev/docker-compose.yml): server state, generated guide, test video
+dev/state/
+dev/tuners/
+dev/test-media/

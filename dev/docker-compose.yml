@@ -1,0 +1,27 @@
+# Throwaway Jellyfin 12.4 for developing Sports Hub. Never point this at real tuners.
+#   scripts/make_test_guide.py   # fake sports channels + a guide built from today's real ESPN schedule
+#   docker compose -f dev/docker-compose.yml up -d
+#   scripts/deploy_local.sh      # build + install the plugin, restart Jellyfin
+# Jellyfin: http://localhost:8099
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: sportshub-dev
+    environment:
+      TZ: America/New_York
+    ports:
+      - "8099:8096/tcp"
+    volumes:
+      - ./state/config:/config
+      - ./state/cache:/cache
+      - ./tuners:/tuners:ro
+    restart: unless-stopped
+
+  # Fake IPTV provider: serves dev/test-media over HTTP. Answers to "fakestreams" inside this stack.
+  fakestreams:
+    image: nginx:alpine
+    container_name: sportshub-dev-streams
+    volumes:
+      - ./test-media:/usr/share/nginx/html:ro
+      - ./fakestreams/default.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped

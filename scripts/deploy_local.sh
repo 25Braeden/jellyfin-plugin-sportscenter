@@ -6,8 +6,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-JF_CONFIG_DIR="${JF_CONFIG_DIR:-../jellyfin-livetv-plugin/local/jf124-test/local12/config}"
-JF_CONTAINER="${JF_CONTAINER:-jellyfin-dev-124}"
+JF_CONFIG_DIR="${JF_CONFIG_DIR:-dev/state/config}"
+JF_CONTAINER="${JF_CONTAINER:-sportshub-dev}"
 
 TARGET_ABI="${TARGET_ABI:-12.2.0.0}" scripts/package_release.sh
 VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
