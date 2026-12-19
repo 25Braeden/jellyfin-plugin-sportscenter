@@ -4,13 +4,114 @@
     <title>Sports Hub</title>
 </head>
 <body>
-    <div id="SportsHubConfigPage" data-role="page" class="page type-interior pluginConfigurationPage">
+    <div id="SportsHubConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
         <div data-role="content">
             <div class="content-primary">
                 <h2 class="sectionTitle">Sports Hub</h2>
-                <p class="fieldDescription">There is nothing to set up yet. This version only checks that the plugin loads.</p>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">League channels</h3>
+                    <p class="fieldDescription">Channels such as NBA 1 and NFL 1 that always show a live game of that league, in every Jellyfin app. Set a league to 0 to turn it off.</p>
+                    <div id="shStatus" class="fieldDescription" style="margin: 1em 0;">Loading status…</div>
+                    <button is="emby-button" type="button" id="shSetup" class="raised button-submit block" style="display:none;"><span>Add league channels to Live TV</span></button>
+                    <p id="shSetupNote" class="fieldDescription" style="display:none;">Adds an M3U tuner and an XMLTV guide that point at Sports Hub. Jellyfin then restarts its guide refresh; the channels appear when it finishes. With LiveTvAccess, give users the new tuner in its settings.</p>
+                </div>
+
+                <form id="SportsHubConfigForm">
+                    <div class="inputContainer"><input is="emby-input" type="number" min="0" max="9" id="NbaChannels" label="NBA channels" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" min="0" max="9" id="NflChannels" label="NFL channels" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" min="0" max="9" id="CollegeFootballChannels" label="College football channels" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" min="0" max="9" id="CollegeBasketballChannels" label="College basketball channels" /></div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" min="0" id="FirstChannelNumber" label="First channel number" />
+                        <div class="fieldDescription">NBA 1 gets this number plus 1, NFL 1 plus 11, college football plus 21, college basketball plus 31.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="PreferredChannelWords" label="Prefer channels whose names contain" />
+                        <div class="fieldDescription">Comma-separated, for example "USA, HD". When a game airs on several channels, these win.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="AvoidedChannelWords" label="Avoid channels whose names contain" />
+                        <div class="fieldDescription">Comma-separated, for example "Deportes, Catch-up".</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="TimeZoneId" label="Time zone" />
+                        <div class="fieldDescription">For game times shown in the guide, for example America/New_York.</div>
+                    </div>
+                    <div class="checkboxContainer">
+                        <label><input is="emby-checkbox" type="checkbox" id="StreamLinksLocalOnly" /><span>Stream links answer only this server</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Keep this on. The links redirect to your provider's stream addresses.</div>
+                    </div>
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                </form>
             </div>
         </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = 'ff4e0c5e-4e90-4d39-9731-580b3caf880b';
+                var numbers = ['NbaChannels', 'NflChannels', 'CollegeFootballChannels', 'CollegeBasketballChannels', 'FirstChannelNumber'];
+                var texts = ['PreferredChannelWords', 'AvoidedChannelWords', 'TimeZoneId'];
+                var page = document.querySelector('#SportsHubConfigPage');
+
+                function el(id) { return page.querySelector('#' + id); }
+
+                function text(tag, value) {
+                    var node = document.createElement(tag);
+                    node.textContent = value;
+                    return node;
+                }
+
+                function loadStatus() {
+                    var status = el('shStatus');
+                    ApiClient.getJSON(ApiClient.getUrl('SportsHub/Status')).then(function (s) {
+                        status.textContent = '';
+                        status.appendChild(text('div', s.MatchedGameCount + ' of ' + s.ScheduleGameCount + ' scheduled games found on your channels (' + s.GuideProgramCount + ' league guide listings read).'));
+                        var list = document.createElement('ul');
+                        s.Channels.forEach(function (c) {
+                            list.appendChild(text('li', c.Name + ': ' + (c.Now ? c.Now + ' (from ' + c.Source + ')' : 'nothing scheduled') + ', ' + c.Games + ' games planned'));
+                        });
+                        status.appendChild(list);
+                        var ready = s.TunerAdded && s.GuideAdded;
+                        status.appendChild(text('div', ready ? 'League channels are added to Live TV.' : 'League channels are not added to Live TV yet.'));
+                        el('shSetup').style.display = ready ? 'none' : '';
+                        el('shSetupNote').style.display = ready ? 'none' : '';
+                    }, function () {
+                        status.textContent = 'Could not load status.';
+                    });
+                }
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        numbers.concat(texts).forEach(function (k) { el(k).value = config[k]; });
+                        el('StreamLinksLocalOnly').checked = config.StreamLinksLocalOnly;
+                        Dashboard.hideLoadingMsg();
+                    });
+                    loadStatus();
+                });
+
+                el('shSetup').addEventListener('click', function () {
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('SportsHub/Setup') }).then(loadStatus, function () {
+                        Dashboard.alert('Setup failed. See the server log.');
+                    });
+                });
+
+                el('SportsHubConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        numbers.forEach(function (k) { config[k] = parseInt(el(k).value, 10) || 0; });
+                        texts.forEach(function (k) { config[k] = el(k).value; });
+                        config.StreamLinksLocalOnly = el('StreamLinksLocalOnly').checked;
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                            loadStatus();
+                        });
+                    });
+                    return false;
+                });
+            })();
+        </script>
     </div>
 </body>
 </html>
