@@ -162,6 +162,24 @@ def main():
         sys.exit("FAIL stream link answered a request from outside the server")
     except urllib.error.HTTPError as e:
         print(f"Same link from outside the server: HTTP {e.code} (refused, as it should be)")
+
+    # The Live Sports library (a Jellyfin channel) for apps that can't show the web page.
+    uid = auth["User"]["Id"]
+    chans = need(admin.get(f"/Channels?userId={uid}"), "channels list")["Items"]
+    ls = next((c for c in chans if c["Name"] == "Live Sports"), None)
+    if not ls:
+        sys.exit(f"FAIL Live Sports library missing; channels: {[c['Name'] for c in chans]}")
+    folders = need(admin.get(f"/Channels/{ls['Id']}/Items?userId={uid}"), "Live Sports folders")["Items"]
+    print("Live Sports folders: " + ", ".join(f["Name"] for f in folders))
+    live_folder = next(f for f in folders if f["Name"] == "On now")
+    games = need(admin.get(f"/Channels/{ls['Id']}/Items?userId={uid}&folderId={live_folder['Id']}"), "On now")["Items"]
+    print(f"On now: {len(games)} games, e.g. " + "; ".join(g["Name"] for g in games[:3]))
+    if games:
+        info = need(admin.post(f"/Items/{games[0]['Id']}/PlaybackInfo?userId={uid}", {}), "playback info")
+        srcs = info.get("MediaSources", [])
+        print(f"Playing '{games[0]['Name']}': {len(srcs)} source(s), " + (srcs[0].get("Name", "?") if srcs else "none"))
+        if not srcs:
+            sys.exit("FAIL a Live Sports game has no playable source")
     print("PASS")
 
 

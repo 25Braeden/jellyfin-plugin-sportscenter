@@ -18,5 +18,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<SportsSnapshotService>();
         serviceCollection.AddSingleton<StreamResolver>();
         serviceCollection.AddSingleton<UserChannelAccess>();
+
+        // Jellyfin finds plugin channels through DI (Emby.Server.Implementations/Channels/ChannelManager.cs).
+        serviceCollection.AddSingleton<MediaBrowser.Controller.Channels.IChannel, LiveSportsChannel>();
     }
 }

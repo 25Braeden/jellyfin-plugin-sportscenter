@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Model.Dto;
 using Microsoft.Extensions.Logging;
 using SportsHub.Core;
 
@@ -40,9 +41,24 @@ public sealed class StreamResolver
     public async Task<(string Url, GuideProgram Airing)?> ResolveAsync(SlotEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        foreach (var airing in entry.Match.Airings)
+        var found = await ResolveSourceAsync(entry.Match, null, cancellationToken).ConfigureAwait(false);
+        return found is null ? null : (found.Value.Source.Path, found.Value.Airing);
+    }
+
+    /// <summary>
+    /// Gets the tuner's media source for the best working airing of a game.
+    /// </summary>
+    /// <param name="match">The game.</param>
+    /// <param name="allowedChannelIds">When set, only airings on these channels are tried.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The media source (its path is an HTTP URL) and the airing, or <c>null</c>.</returns>
+    public async Task<(MediaSourceInfo Source, GuideProgram Airing)?> ResolveSourceAsync(MatchedGame match, IReadOnlySet<string>? allowedChannelIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        foreach (var airing in match.Airings)
         {
-            if (!Guid.TryParse(airing.ChannelId, out var channelId)
+            if ((allowedChannelIds is not null && !allowedChannelIds.Contains(airing.ChannelId))
+                || !Guid.TryParse(airing.ChannelId, out var channelId)
                 || _libraryManager.GetItemById(channelId) is not LiveTvChannel channel
                 || string.IsNullOrEmpty(channel.ExternalId))
             {
@@ -51,7 +67,7 @@ public sealed class StreamResolver
 
             foreach (var host in _tunerHostManager.TunerHosts)
             {
-                List<MediaBrowser.Model.Dto.MediaSourceInfo> sources;
+                List<MediaSourceInfo> sources;
                 try
                 {
                     sources = await host.GetChannelStreamMediaSources(channel.ExternalId, cancellationToken).ConfigureAwait(false);
@@ -67,7 +83,7 @@ public sealed class StreamResolver
                     if (source.Path is { } path
                         && (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
                     {
-                        return (path, airing);
+                        return (source, airing);
                     }
                 }
             }

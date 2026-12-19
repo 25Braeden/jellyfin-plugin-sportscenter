@@ -17,10 +17,10 @@ nav a { padding: 10px 14px; border-radius: 8px; color: #A7B0BF; }
 nav a.on { background: #1C2330; color: #fff; font-weight: 600; }
 .hero { position: relative; overflow: hidden; min-height: 440px; display: flex; align-items: flex-end; }
 .hero .logos { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 5vw; padding-right: 7vw; }
-.hero .logos .disc { width: min(220px, 22vw); height: min(220px, 22vw); border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.hero .logos .disc { width: min(200px, 18vw); height: min(200px, 18vw); border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .hero .logos img { width: 72%; height: 72%; object-fit: contain; }
 .hero .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,14,21,.96) 0%, rgba(10,14,21,.75) 40%, rgba(10,14,21,0) 72%), linear-gradient(0deg, #0A0E15 0%, rgba(10,14,21,0) 35%); }
-.hero .info { position: relative; padding: 40px clamp(16px, 4vw, 56px) 48px; max-width: 680px; display: flex; flex-direction: column; gap: 14px; }
+.hero .info { position: relative; padding: 40px clamp(16px, 4vw, 56px) 48px; max-width: min(680px, 50vw); display: flex; flex-direction: column; gap: 14px; }
 .kicker { font-weight: 700; font-size: 13px; letter-spacing: 1.5px; color: #A7B0BF; text-transform: uppercase; }
 .hero h1 { margin: 0; font-size: clamp(44px, 6vw, 80px); line-height: .92; text-transform: uppercase; }
 .hero h1 small { font-size: .45em; color: #A7B0BF; vertical-align: middle; }
@@ -49,6 +49,12 @@ section h2 span { font-weight: 500; font-size: 15px; color: #8D97A8; margin-left
 .line1 .display { font-size: 18px; }
 .line2 { font-size: 13px; color: #8D97A8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .empty { color: #8D97A8; padding: 40px 0; }
+@media (max-width: 900px) {
+  .hero { flex-direction: column; align-items: stretch; min-height: 0; }
+  .hero .logos { position: relative; inset: auto; justify-content: center; padding: 32px 0 0; gap: 10vw; }
+  .hero .logos .disc { width: 128px; height: 128px; }
+  .hero .info { max-width: none; }
+}
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 </style>
 </head>
