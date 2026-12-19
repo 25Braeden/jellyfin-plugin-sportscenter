@@ -28,6 +28,10 @@ public sealed class LiveSportsChannel : IChannel, IRequiresMediaInfoCallback, IH
     private const string SoonFolder = "soon";
     private const string GamePrefix = "game|";
 
+    // How long ffmpeg looks at a stream before playing it. Without a limit Jellyfin probes an unknown
+    // live stream for minutes; live TV channels use a few seconds too.
+    private const int AnalyzeDurationMs = 3000;
+
     private readonly SportsSnapshotService _snapshots;
     private readonly UserChannelAccess _access;
     private readonly StreamResolver _resolver;
@@ -152,6 +156,7 @@ public sealed class LiveSportsChannel : IChannel, IRequiresMediaInfoCallback, IH
                 Protocol = MediaProtocol.Http,
                 IsRemote = true,
                 IsInfiniteStream = true,
+                AnalyzeDurationMs = AnalyzeDurationMs,
                 SupportsDirectPlay = false,
                 SupportsDirectStream = true,
                 SupportsTranscoding = true,

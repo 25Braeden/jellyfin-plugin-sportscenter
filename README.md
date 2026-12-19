@@ -38,6 +38,14 @@ Until it is in a plugin repository, install it by hand:
    `config/plugins/` folder, so you get `config/plugins/SportsHub_<version>/`.
 2. Restart Jellyfin, then open **Dashboard > Plugins > Sports Hub**.
 
+## Known limitations
+
+- Jellyfin keeps a downloaded XMLTV guide for about an hour, so the guide for the league channels can lag a
+  little behind the plugin's own plan. What actually plays on a league channel always follows the live plan.
+- A game that is on keeps the league channel it already has until it ends, so viewers are not moved
+  mid-game. This memory is lost when Jellyfin restarts.
+- Only NBA, NFL and college football and basketball are covered, using ESPN's public schedule.
+
 ## Development
 
 Requires the .NET 10 SDK and Docker.

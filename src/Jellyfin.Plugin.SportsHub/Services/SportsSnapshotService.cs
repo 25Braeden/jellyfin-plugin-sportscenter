@@ -27,6 +27,7 @@ public sealed class SportsSnapshotService : IDisposable
     private readonly ILogger<SportsSnapshotService> _logger;
     private readonly SemaphoreSlim _building = new(1, 1);
     private SportsSnapshot? _current;
+    private IReadOnlyList<LeagueChannel> _lastChannels = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SportsSnapshotService"/> class.
@@ -124,15 +125,18 @@ public sealed class SportsSnapshotService : IDisposable
         var ranker = new ChannelRanker(Split(config.PreferredChannelWords), Split(config.AvoidedChannelWords));
         var matched = AiringMatcher.Match(games, programs, ranker.Score);
 
+        // Keep games that are on now on the channel they already hold, so viewers are not moved mid-game.
+        var pinned = LeagueChannelPlanner.CurrentAssignments(_lastChannels, now);
         var channels = new List<LeagueChannel>();
         foreach (var league in LeagueInfo.All)
         {
             if (counts.TryGetValue(league, out var count))
             {
-                channels.AddRange(LeagueChannelPlanner.Plan(league, matched, count));
+                channels.AddRange(LeagueChannelPlanner.Plan(league, matched, count, pinned));
             }
         }
 
+        _lastChannels = channels;
         _logger.LogInformation(
             "Sports Hub: {Matched} of {Scheduled} scheduled games found in {Programs} league guide programs",
             matched.Count,

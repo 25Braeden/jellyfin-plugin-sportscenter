@@ -98,4 +98,41 @@ public class LeagueChannelPlannerTests
 
         Assert.Equal(["big"], LeagueChannelPlanner.Plan(League.Nba, games, 1)[0].Entries.Select(e => e.Match.Game.Id));
     }
+
+    [Fact]
+    public void Pinned_games_stay_on_their_channel_when_the_plan_is_rebuilt()
+    {
+        DateTimeOffset T(string s) => DateTimeOffset.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        var first = LeagueChannelPlanner.Plan(
+            League.Nba,
+            [Game("1", "2026-12-20T00:00Z", "2026-12-20T02:30Z", airings: 3), Game("2", "2026-12-20T00:00Z", "2026-12-20T02:30Z", airings: 2), Game("3", "2026-12-20T00:00Z", "2026-12-20T02:30Z")],
+            3);
+        Assert.Equal("3", first[2].Entries.Single().Match.Game.Id);
+
+        // Game 1 ends early and leaves the schedule; without pins, game 2 would move to NBA 1 and game 3 to NBA 2.
+        var pins = LeagueChannelPlanner.CurrentAssignments(first, T("2026-12-20T01:00Z"));
+        var rebuilt = LeagueChannelPlanner.Plan(
+            League.Nba,
+            [Game("1", "2026-12-20T00:00Z", "2026-12-20T02:30Z", GameState.Final, 3), Game("2", "2026-12-20T00:00Z", "2026-12-20T02:30Z", GameState.Live, 2), Game("3", "2026-12-20T00:00Z", "2026-12-20T02:30Z", GameState.Live)],
+            3,
+            pins);
+
+        Assert.Empty(rebuilt[0].Entries);
+        Assert.Equal("2", rebuilt[1].Entries.Single().Match.Game.Id);
+        Assert.Equal("3", rebuilt[2].Entries.Single().Match.Game.Id);
+    }
+
+    [Fact]
+    public void Later_games_fill_channels_around_pinned_ones_and_bad_pins_are_ignored()
+    {
+        var pins = new System.Collections.Generic.Dictionary<string, int> { ["1"] = 2, ["2"] = 7 };
+        var plan = LeagueChannelPlanner.Plan(
+            League.Nba,
+            [Game("1", "2026-12-20T00:00Z", "2026-12-20T02:30Z"), Game("2", "2026-12-20T00:00Z", "2026-12-20T02:30Z"), Game("3", "2026-12-20T03:30Z", "2026-12-20T06:00Z")],
+            2,
+            pins);
+
+        Assert.Equal(["2", "3"], plan[0].Entries.Select(e => e.Match.Game.Id));
+        Assert.Equal(["1"], plan[1].Entries.Select(e => e.Match.Game.Id));
+    }
 }
