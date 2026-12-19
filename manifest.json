@@ -1,0 +1,21 @@
+[
+  {
+    "category": "Live TV",
+    "guid": "ff4e0c5e-4e90-4d39-9731-580b3caf880b",
+    "name": "Sports Hub",
+    "description": "Live sports for Jellyfin Live TV. Adds a sports home page to the Jellyfin website with a featured live game and rows for each league, league channels such as NBA 1 and NFL 1 that always play a live game of that league in every Jellyfin app, and a Live Sports library with game cards for Roku, Android TV and other apps. Covers NBA, NFL, college football and college basketball, using the guide you already have and ESPN's public scoreboard. Respects per-user Live TV access.",
+    "overview": "Live sports home, league channels and a Live Sports library.",
+    "owner": "25Braeden",
+    "imageUrl": "https://raw.githubusercontent.com/25Braeden/jellyfin-plugin-sportscenter/main/assets/sportshub.png",
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "First public release: sports home page, league channels (NBA, NFL, college football and college basketball) and the Live Sports library.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/25Braeden/jellyfin-plugin-sportscenter/releases/download/v0.1.0.0/SportsHub_0.1.0.0_jellyfin-12.2.zip",
+        "checksum": "fa5d1dedab005f2d74267dce51701115",
+        "timestamp": "2026-12-19T03:53:21Z"
+      }
+    ]
+  }
+]
