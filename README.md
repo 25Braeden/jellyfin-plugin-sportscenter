@@ -5,7 +5,7 @@
 A Jellyfin server plugin that makes live sports in Live TV easy to find, in a modern
 streaming-app style. Built for IPTV setups where games are spread across hundreds of channels.
 
-> **Status: v0.2.1.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
+> **Status: v0.3.0.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
 > It has not been run on many real IPTV guides yet, so try it on a test server first and read
 > [Known limitations](#known-limitations).
 
@@ -28,6 +28,18 @@ ESPN's public scoreboard feed, matched to the guide by time and team names.
 
 Sports Hub respects Jellyfin's per-user Live TV permissions, and channel access rules from plugins
 such as LiveTvAccess: a user only sees games on channels they can watch.
+
+## Which channel plays
+
+When several channels show a game, Sports Hub ranks them: a channel of one of the teams first, then the game's own
+network, English and live channels. It also briefly tests the top channels of live games (a few seconds each, one at
+a time, only while nobody is watching or recording) and remembers resolution, frame rate, bitrate and start time for two
+weeks, so a good picture beats a good name. You can turn the tests off, or prefer and avoid channels by name, in
+Dashboard > Plugins > Sports Hub.
+
+League channels and "Best available" in Live Sports skip a channel that refuses or sends nothing within 5 seconds and
+try the next, up to four. To choose yourself, use **Choose source** or **Sources** on a game in the web design, or the
+version list on a game's page in other apps that have one.
 
 ## Requirements
 
@@ -85,6 +97,8 @@ game, never get it.
   mid-game. This memory is lost when Jellyfin restarts.
 - A league channel with no game left plays a "no game on this channel right now" picture (made with
   Jellyfin's own ffmpeg). Someone watching it has to tune in again once a game starts (the picture says so).
+- A channel is checked when it starts. If it dies mid-game, start it again or choose another source.
+- The channel tests measure the picture, not whether a channel stays stable for a whole game.
 - Only NBA, NFL and college football and basketball are covered, using ESPN's public schedule.
 
 ## Development

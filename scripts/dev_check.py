@@ -6,7 +6,7 @@ Steps (each skipped when already done):
   2. Add the fake sports tuner (/tuners/sports.m3u) and its XMLTV guide (/tuners/sports.xml).
   3. Refresh the guide, then press Sports Hub's "Add league channels" (POST /SportsHub/Setup), refresh again.
   4. Check: Sports Hub matched games, the league channels exist in Live TV with games in their guide,
-     and a league channel's stream link redirects to a fake stream when fetched from inside the container.
+     and a league channel's stream link sends a fake stream when fetched from inside the container.
 
 Local dev server only; never point this at a real server.
 """
@@ -151,11 +151,12 @@ def main():
     slug_name = first["Name"].rsplit(" ", 1)
     url = next(line for line in playlist.splitlines()
                if line.startswith("http") and f"/{slug_name[0].lower().replace(' ', '-')}/{slug_name[1]}/stream" in line)
-    head = subprocess.run(["docker", "exec", CONTAINER, "curl", "-s", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}", url],
-                          capture_output=True, text=True, check=True).stdout
-    print(f"{first['Name']} stream link from inside the server: {head.split(' ')[0]} -> {head.split(' ', 1)[-1].split('?')[0]}")
-    if not head.startswith("302 http://fakestreams/"):
-        sys.exit("FAIL stream link did not redirect to the game's channel")
+    head = subprocess.run(["docker", "exec", CONTAINER, "curl", "-s", "-o", "/dev/null", "--max-time", "25", "-w",
+                           "%{http_code} %{size_download} %{num_redirects}", url],
+                          capture_output=True, text=True).stdout
+    print(f"{first['Name']} stream link from inside the server: HTTP {head.split(' ')[0]}, {head.split(' ')[1]} bytes")
+    if not head.startswith("200 ") or int(head.split(" ")[1]) < 100000:
+        sys.exit("FAIL stream link did not send the game's stream")
     outside = urllib.request.Request(url.replace("http://127.0.0.1:8096", BASE).replace("http://localhost:8096", BASE), method="HEAD")
     try:
         urllib.request.urlopen(outside, timeout=10)

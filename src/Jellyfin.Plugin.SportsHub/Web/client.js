@@ -42,11 +42,21 @@
     '.shub-library .shub-section h2{margin:0 0 12px;padding:0 3.3%;font-size:22px;font-weight:600}',
     '.shub h2 span{font-weight:500;font-size:15px;color:var(--muted);margin-left:8px}',
     '.shub-row{display:flex;gap:16px;overflow-x:auto;padding:4px 3.3% 12px;scroll-padding:0 3.3%;scrollbar-width:thin;scrollbar-color:#3A4558 transparent}',
-    '.shub a.shub-card{flex:0 0 300px;border-radius:12px;overflow:hidden;background:var(--card);outline:2px solid transparent;transition:outline-color .15s,transform .15s}',
+    '.shub-item{flex:0 0 300px;min-width:0;position:relative}',
+    '.shub a.shub-card{display:block;border-radius:12px;overflow:hidden;background:var(--card);outline:2px solid transparent;transition:outline-color .15s,transform .15s}',
     '.shub a.shub-card:hover,.shub a.shub-card:focus-visible{outline-color:#fff;transform:translateY(-2px)}',
     '.shub a.shub-watch:focus-visible,.shub button:focus-visible{outline:3px solid #7FB4FF;outline-offset:2px}',
     '.shub-thumb{position:relative;height:169px;display:flex;align-items:center;justify-content:center;gap:34px}',
     '.shub-thumb .shub-tag{position:absolute;top:10px;left:10px}',
+    '.shub button.shub-pick{position:absolute;left:10px;top:118px;min-height:40px;padding:8px 14px;background:rgba(10,14,21,.8);color:#fff;font-size:13px}',
+    '.shub button.shub-second{min-height:52px;border-radius:10px;padding:0 22px;font-size:17px;margin-left:12px;background:rgba(10,14,21,.6);color:#fff}',
+    '.shub-sources{border:0;border-radius:16px;padding:20px;width:min(460px,92vw);max-height:80vh;overflow:auto;background:var(--card);color:var(--text)}',
+    '.shub-sources::backdrop{background:rgba(0,0,0,.6)}',
+    '.shub-sources h3{margin:0 0 12px;font-size:20px}',
+    '.shub a.shub-source{display:block;padding:12px 14px;border-radius:10px;background:var(--line);margin-bottom:8px;overflow-wrap:anywhere}',
+    '.shub a.shub-source:hover,.shub a.shub-source:focus-visible{outline:2px solid #fff}',
+    '.shub-source strong,.shub-source span{display:block}',
+    '.shub-source span{color:var(--muted);font-size:13px}',
     '.shub-ch{position:absolute;top:10px;right:10px;background:rgba(10,14,21,.8);color:#fff;font-size:12px;font-weight:600;padding:4px 8px;border-radius:4px;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.shub-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}',
     '.shub-line1{display:flex;justify-content:space-between;gap:8px;font-weight:600}',
@@ -67,7 +77,7 @@
     '.shub-library .shub-section h2,.shub-empty,.shub-foot{padding-left:16px;padding-right:16px}',
     '.shub-row{padding-left:16px;padding-right:16px;gap:12px}',
     '.shub-home .shub-row{padding-left:3.3%;padding-right:3.3%}',
-    '.shub a.shub-card{flex-basis:min(272px,78vw)}',
+    '.shub-item{flex-basis:min(272px,78vw)}',
     '.shub-thumb{height:153px}',
     '.shub-chips{flex-wrap:nowrap;overflow-x:auto;padding:12px 16px 20px;scrollbar-width:none}',
     '.shub-chips button{flex:none}',
@@ -106,19 +116,56 @@
 
   // A live game plays in Jellyfin's own player: its card click handler (emby-itemscontainer) acts on these
   // attributes. Without it, and for games that haven't started, the link opens the channel's page.
-  function link(g, cls) {
+  // The game's own item plays the best channel that works; a source plays that channel.
+  function link(g, cls, source) {
+    var id = source ? source.ChannelId : (g.GameItemId || g.ChannelId);
     var a = el('a', cls);
-    a.href = '#/details?id=' + encodeURIComponent(g.ChannelId) + '&serverId=' + encodeURIComponent(window.ApiClient.serverId());
+    a.href = '#/details?id=' + encodeURIComponent(id) + '&serverId=' + encodeURIComponent(window.ApiClient.serverId());
     if (isLive(g)) {
       a.classList.add('itemAction');
       a.setAttribute('data-action', 'play');
-      a.setAttribute('data-id', g.ChannelId);
+      a.setAttribute('data-id', id);
       a.setAttribute('data-serverid', window.ApiClient.serverId());
-      a.setAttribute('data-type', 'TvChannel');
+      a.setAttribute('data-type', source || !g.GameItemId ? 'TvChannel' : 'Video');
       a.setAttribute('data-mediatype', 'Video');
       a.setAttribute('data-isfolder', 'false');
     }
     return a;
+  }
+
+  function hasSources(g) { return isLive(g) && g.Sources && g.Sources.length > 1; }
+
+  // Lists the channels that show a game. It is inside the sports view, so the same click handling plays them.
+  function pickSource(g, from) {
+    var root = from.closest('.shub');
+    var d = el('dialog', 'shub-sources');
+    d.setAttribute('aria-label', 'Sources for ' + name(g.Away) + ' at ' + name(g.Home));
+    d.appendChild(el('h3', null, name(g.Away) + ' at ' + name(g.Home)));
+    var best = link(g, 'shub-source');
+    best.appendChild(el('strong', null, 'Best available'));
+    best.appendChild(el('span', null, 'Picks the best channel, and skips ones that don’t start'));
+    if (g.GameItemId) { d.appendChild(best); }
+    g.Sources.forEach(function (s) {
+      var a = link(g, 'shub-source', s);
+      a.appendChild(el('strong', null, s.Name));
+      a.appendChild(el('span', null, s.Quality || 'Not tested yet'));
+      d.appendChild(a);
+    });
+    d.appendChild(button('Close', function () { d.close(); }));
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('a')) { setTimeout(function () { d.close(); }, 0); } });
+    d.addEventListener('close', function () {
+      if (d.parentNode) { d.parentNode.removeChild(d); }
+      draw();
+    });
+    root.appendChild(d);
+    d.showModal();
+  }
+
+  function sourcesButton(g, text) {
+    var b = button(text, function () { pickSource(g, b); });
+    b.setAttribute('aria-label', 'Choose a source for ' + name(g.Away) + ' at ' + name(g.Home));
+    b.setAttribute('aria-haspopup', 'dialog');
+    return b;
   }
 
   function card(g) {
@@ -139,7 +186,14 @@
     body.appendChild(l1);
     body.appendChild(el('div', 'shub-line2', [g.League, live ? g.Status : (g.Note || g.Venue), g.ChannelName].filter(Boolean).join(' · ')));
     a.appendChild(body);
-    return a;
+    var item = el('div', 'shub-item');
+    item.appendChild(a);
+    if (hasSources(g)) {
+      var b = sourcesButton(g, 'Sources');
+      b.className = 'shub-pick';
+      item.appendChild(b);
+    }
+    return item;
   }
 
   function row(key, games) {
@@ -189,6 +243,11 @@
     watch.textContent = live ? 'Watch live' : 'Go to channel';
     var wrap = el('div');
     wrap.appendChild(watch);
+    if (hasSources(g)) {
+      var pick = sourcesButton(g, 'Choose source');
+      pick.className = 'shub-watch shub-second';
+      wrap.appendChild(pick);
+    }
     info.appendChild(wrap);
     h.appendChild(info);
     return h;
@@ -275,7 +334,11 @@
     }
   }
 
-  function draw() { document.querySelectorAll('.shub').forEach(fill); }
+  function draw() {
+    // An open list of sources is drawn over when it closes.
+    if (document.querySelector('.shub dialog[open]')) { return; }
+    document.querySelectorAll('.shub').forEach(fill);
+  }
 
   function make(cls) {
     // "is" gives the view Jellyfin's card click handling; the page's custom-element support upgrades it.

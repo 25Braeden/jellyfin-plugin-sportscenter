@@ -20,13 +20,23 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<GuideReader>();
         serviceCollection.AddSingleton<SportsSnapshotService>();
         serviceCollection.AddSingleton<StreamResolver>();
+        serviceCollection.AddSingleton<ChannelQualityStore>();
+        serviceCollection.AddSingleton<StreamActivity>();
+        serviceCollection.AddSingleton<StreamOpener>();
+        serviceCollection.AddSingleton<GameSources>();
+        serviceCollection.AddSingleton<GameItems>();
+        serviceCollection.AddHostedService<SourceTester>();
         serviceCollection.AddSingleton<SlateVideo>();
         serviceCollection.AddSingleton<UserChannelAccess>();
         serviceCollection.AddSingleton<TileService>();
         serviceCollection.AddSingleton<StreamTickets>();
 
         // Checks every request; Jellyfin has no access rule of its own for a plugin channel's items.
-        serviceCollection.Configure<MvcOptions>(options => options.Filters.Add<LiveSportsFilter>());
+        serviceCollection.Configure<MvcOptions>(options =>
+        {
+            options.Filters.Add<LiveSportsFilter>();
+            options.Filters.Add<ViewerStartingFilter>();
+        });
 
         // Runs before Jellyfin's own request pipeline (Jellyfin.Server/Startup.cs).
         serviceCollection.AddSingleton<IStartupFilter, WebClientFilter>();

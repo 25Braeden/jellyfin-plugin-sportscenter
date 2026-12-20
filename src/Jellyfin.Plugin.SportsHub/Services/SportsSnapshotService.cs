@@ -24,6 +24,7 @@ public sealed class SportsSnapshotService : IDisposable
 
     private readonly EspnScheduleService _espn;
     private readonly GuideReader _guide;
+    private readonly ChannelQualityStore _quality;
     private readonly ILogger<SportsSnapshotService> _logger;
     private readonly SemaphoreSlim _building = new(1, 1);
     private SportsSnapshot? _current;
@@ -34,11 +35,13 @@ public sealed class SportsSnapshotService : IDisposable
     /// </summary>
     /// <param name="espn">The schedule service.</param>
     /// <param name="guide">The guide reader.</param>
+    /// <param name="quality">The channel quality store.</param>
     /// <param name="logger">The logger.</param>
-    public SportsSnapshotService(EspnScheduleService espn, GuideReader guide, ILogger<SportsSnapshotService> logger)
+    public SportsSnapshotService(EspnScheduleService espn, GuideReader guide, ChannelQualityStore quality, ILogger<SportsSnapshotService> logger)
     {
         _espn = espn;
         _guide = guide;
+        _quality = quality;
         _logger = logger;
     }
 
@@ -72,6 +75,15 @@ public sealed class SportsSnapshotService : IDisposable
             ? zone
             : TimeZoneInfo.TryFindSystemTimeZoneById("America/New_York", out var eastern) ? eastern : TimeZoneInfo.Utc;
     }
+
+    /// <summary>
+    /// Gets what orders a game's channels: the settings' words, the channel names and the test results.
+    /// </summary>
+    /// <param name="config">The configuration.</param>
+    /// <param name="quality">The channel quality store.</param>
+    /// <returns>The ranker.</returns>
+    internal static ChannelRanker Ranker(PluginConfiguration config, ChannelQualityStore quality)
+        => new(Split(config.PreferredChannelWords), Split(config.AvoidedChannelWords), quality.Score);
 
     /// <summary>
     /// Gets the current snapshot, building a new one when the cached one is older than a few minutes.
@@ -128,7 +140,7 @@ public sealed class SportsSnapshotService : IDisposable
 
         var games = await _espn.GetGamesAsync(leagues, from, to, Zone(config), cancellationToken).ConfigureAwait(false);
         var programs = _guide.GetPrograms(leagues, from, to, config.FirstChannelNumber);
-        var ranker = new ChannelRanker(Split(config.PreferredChannelWords), Split(config.AvoidedChannelWords));
+        var ranker = Ranker(config, _quality);
         var matched = AiringMatcher.Match(games, programs, ranker.Score);
 
         // Keep games that are on now on the channel they already hold, so viewers are not moved mid-game.

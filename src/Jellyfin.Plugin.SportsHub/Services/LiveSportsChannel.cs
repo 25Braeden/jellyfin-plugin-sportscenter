@@ -35,25 +35,20 @@ public sealed class LiveSportsChannel : IChannel, IRequiresMediaInfoCallback, IH
     /// <summary>The library's name.</summary>
     internal const string LibraryName = "Live Sports";
 
-    private const string LiveFolder = "live";
+    /// <summary>The folder of games that are on now.</summary>
+    internal const string LiveFolder = "live";
     private const string SoonFolder = "soon";
 
     // Jellyfin keeps a folder's first picture in its metadata folder and goes back to it. Before 0.2 folders had no
     // prefix, so the prefix also makes Jellyfin replace those folders, old pictures included.
-    private const string FolderPrefix = "folder|";
-
-    // How long ffmpeg looks at a stream before playing it. Without a limit Jellyfin probes an unknown
-    // live stream for minutes; live TV channels use a few seconds too.
-    private const int AnalyzeDurationMs = 3000;
+    internal const string FolderPrefix = "folder|";
 
     private readonly SportsSnapshotService _snapshots;
     private readonly UserChannelAccess _access;
-    private readonly StreamResolver _resolver;
+    private readonly GameSources _sources;
     private readonly IUserManager _userManager;
     private readonly ILibraryManager _libraryManager;
     private readonly TileService _tiles;
-    private readonly StreamTickets _tickets;
-    private readonly IServerApplicationHost _appHost;
     private readonly ILogger<LiveSportsChannel> _logger;
 
     /// <summary>
@@ -61,32 +56,26 @@ public sealed class LiveSportsChannel : IChannel, IRequiresMediaInfoCallback, IH
     /// </summary>
     /// <param name="snapshots">The snapshot service.</param>
     /// <param name="access">The channel access service.</param>
-    /// <param name="resolver">The stream resolver.</param>
+    /// <param name="sources">The game sources.</param>
     /// <param name="userManager">Instance of the <see cref="IUserManager"/> interface.</param>
     /// <param name="libraryManager">Instance of the <see cref="ILibraryManager"/> interface.</param>
     /// <param name="tiles">The picture service.</param>
-    /// <param name="tickets">The stream ticket service.</param>
-    /// <param name="appHost">Instance of the <see cref="IServerApplicationHost"/> interface.</param>
     /// <param name="logger">The logger.</param>
     public LiveSportsChannel(
         SportsSnapshotService snapshots,
         UserChannelAccess access,
-        StreamResolver resolver,
+        GameSources sources,
         IUserManager userManager,
         ILibraryManager libraryManager,
         TileService tiles,
-        StreamTickets tickets,
-        IServerApplicationHost appHost,
         ILogger<LiveSportsChannel> logger)
     {
         _snapshots = snapshots;
         _access = access;
-        _resolver = resolver;
+        _sources = sources;
         _userManager = userManager;
         _libraryManager = libraryManager;
         _tiles = tiles;
-        _tickets = tickets;
-        _appHost = appHost;
         _logger = logger;
     }
 
@@ -181,47 +170,7 @@ public sealed class LiveSportsChannel : IChannel, IRequiresMediaInfoCallback, IH
 
     /// <inheritdoc />
     public async Task<IEnumerable<MediaSourceInfo>> GetChannelItemMediaInfo(string id, CancellationToken cancellationToken)
-    {
-        // Jellyfin doesn't say who asks, and gives everyone the same answer for five minutes. The item's access group does.
-        if (GameKey.Parse(id) is not { Group: { } group } key || _access.UserIn(group) is not { } user)
-        {
-            return [];
-        }
-
-        var snapshot = await _snapshots.GetAsync(cancellationToken).ConfigureAwait(false);
-        var match = snapshot.Games.FirstOrDefault(key.Names);
-        var found = match is null ? null : await _resolver.ResolveSourceAsync(match, _access.VisibleChannelIds(user), cancellationToken).ConfigureAwait(false);
-        if (found is null)
-        {
-            return [];
-        }
-
-        var tuner = found.Value.Source;
-        return
-        [
-            new MediaSourceInfo
-            {
-                Id = ("sportshub" + id).GetHashCode(StringComparison.Ordinal).ToString("x8", CultureInfo.InvariantCulture),
-                Name = found.Value.Airing.ChannelName,
-
-                // Never the provider's address: it often holds the account's password, and Jellyfin logs and sends it.
-                Path = LocalRequests.BaseUrl(_appHost) + LiveSportsStreamController.StreamPath + _tickets.Create(id, found.Value.Airing.ChannelId),
-                Protocol = MediaProtocol.Http,
-                IsRemote = true,
-                IsInfiniteStream = true,
-                AnalyzeDurationMs = AnalyzeDurationMs,
-                SupportsDirectPlay = false,
-                SupportsDirectStream = true,
-                SupportsTranscoding = true,
-                RequiredHttpHeaders = tuner.RequiredHttpHeaders,
-                IgnoreDts = tuner.IgnoreDts,
-                ReadAtNativeFramerate = tuner.ReadAtNativeFramerate,
-                UseMostCompatibleTranscodingProfile = tuner.UseMostCompatibleTranscodingProfile,
-                FallbackMaxStreamingBitrate = tuner.FallbackMaxStreamingBitrate,
-                MediaStreams = tuner.MediaStreams,
-            },
-        ];
-    }
+        => await _sources.GetAsync(id, cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public async Task<DynamicImageResponse> GetChannelImage(ImageType type, CancellationToken cancellationToken)

@@ -6,7 +6,8 @@ Output (for the dev stack in dev/docker-compose.yml):
   dev/tuners/sports.xml   listings for every game, written the different ways real guides write them,
                           plus studio shows and replays that Sports Hub must ignore
 
-Every stream points at http://fakestreams/live.ts (put any MPEG-TS file at dev/test-media/live.ts).
+Streams come from scripts/make_test_streams.sh: team channels are the best, except that every third game's refuses to
+play and the one after never answers; national networks are poor, local stations and the rest fair.
 Only reads ESPN's public scoreboard; no credentials involved.
 """
 import datetime as dt
@@ -40,17 +41,19 @@ def main():
     eastern_today = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).strftime("%Y%m%d")
     day = sys.argv[1] if len(sys.argv) > 1 else eastern_today
     channels = {}  # id -> name
+    streams = {}  # id -> file
     programmes = []
 
-    def channel(cid, name):
+    def channel(cid, name, stream="fair"):
         channels[cid] = name
+        streams[cid] = stream
         return cid
 
     for league, (path, sport, extra) in LEAGUES.items():
         events = fetch(path, day + extra)
         cats = ["Sports", sport, league]
         # Keep the dev guide small: the first 12 games per league.
-        for ev in events[:12]:
+        for n, ev in enumerate(events[:12]):
             start = dt.datetime.fromisoformat(ev["date"].replace("Z", "+00:00"))
             end = start + dt.timedelta(hours=3)
             comp = ev["competitions"][0]
@@ -62,10 +65,10 @@ def main():
             slug = ev["id"]
 
             # The national network, written as a generic title plus a description naming the teams.
-            programmes.append((channel(f"us.{net}", f"Sports USA: {net}"), start, end, f"Live: {league}",
+            programmes.append((channel(f"us.{net}", f"Sports USA: {net}", "poor"), start, end, f"Live: {league}",
                                f"The {home['name']} host the {away['name']} at {venue}.", cats))
             # A team channel with the matchup in the title.
-            programmes.append((channel(f"team.{home['abbreviation']}", f"{league.upper()} TEAMS: {home['displayName'].upper()}"),
+            programmes.append((channel(f"team.{home['abbreviation']}", f"{league.upper()} TEAMS: {home['displayName'].upper()}", ("good", "dead", "silent")[n % 3]),
                                start, end + dt.timedelta(minutes=15),
                                f"{league}: {away['displayName']} @ {home['displayName']}",
                                f"{away['displayName']} at {home['displayName']}. Venue: {venue}.", cats))
@@ -78,7 +81,7 @@ def main():
             programmes.append((channel(f"catchup.{net}", f"Sports USA: {net} (Catch-up)"), start + dt.timedelta(hours=6),
                                end + dt.timedelta(hours=6), league, f"The {home['name']} host the {away['name']}.", cats))
             # Studio shows around the game (should be ignored).
-            programmes.append((channel(f"us.{net}", f"Sports USA: {net}"), start - dt.timedelta(minutes=30), start,
+            programmes.append((channel(f"us.{net}", f"Sports USA: {net}", "poor"), start - dt.timedelta(minutes=30), start,
                                f"Live: {league} Pregame", "", cats))
 
     # Drop overlapping programmes on the same channel (several games share a network), keeping the first.
@@ -94,7 +97,7 @@ def main():
         m3u.write("#EXTM3U\n")
         for n, (cid, name) in enumerate(sorted(channels.items()), start=100):
             m3u.write(f'#EXTINF:-1 tvg-id="{cid}" tvg-name="{escape(name)}" tvg-chno="{n}" group-title="Sports",{name}\n')
-            m3u.write(f"http://fakestreams/live.ts?ch={cid}\n")
+            m3u.write(f"http://fakestreams/{streams[cid]}.ts?ch={cid}\n")
     with open(OUT / "sports.xml", "w") as xml:
         xml.write('<?xml version="1.0" encoding="UTF-8"?>\n<tv>\n')
         for cid, name in sorted(channels.items()):

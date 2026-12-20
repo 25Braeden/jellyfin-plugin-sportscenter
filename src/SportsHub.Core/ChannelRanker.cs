@@ -5,7 +5,8 @@ namespace SportsHub.Core;
 
 /// <summary>
 /// Scores the channels that air a game so the league channels and "Watch" buttons pick the best one:
-/// the game's own network, in English, live rather than catch-up.
+/// a channel of one of the teams, the game's own network, in English, live rather than catch-up, and what tests of the
+/// channel's stream measured.
 /// </summary>
 public sealed class ChannelRanker
 {
@@ -15,14 +16,17 @@ public sealed class ChannelRanker
 
     private readonly IReadOnlyList<string> _preferred;
     private readonly IReadOnlyList<string> _avoided;
+    private readonly Func<string, int>? _quality;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChannelRanker"/> class.
     /// </summary>
     /// <param name="preferred">Words in channel names to pick first, such as a favorite provider's prefix.</param>
     /// <param name="avoided">Words in channel names to pick last.</param>
-    public ChannelRanker(IEnumerable<string>? preferred = null, IEnumerable<string>? avoided = null)
+    /// <param name="quality">Gets what tests of a channel (by id) add to its score; 0 for a channel never tested.</param>
+    public ChannelRanker(IEnumerable<string>? preferred = null, IEnumerable<string>? avoided = null, Func<string, int>? quality = null)
     {
+        _quality = quality;
         _preferred = Clean(preferred);
         _avoided = Clean(avoided);
     }
@@ -38,7 +42,13 @@ public sealed class ChannelRanker
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(airing);
         var name = GuideText.Normalize(airing.ChannelName);
-        var score = 0;
+        var score = _quality?.Invoke(airing.ChannelId) ?? 0;
+
+        // "NBA TEAMS: PORTLAND TRAIL BLAZERS", "NFL: Seattle Seahawks": usually the best picture of that team's games.
+        if (GuideText.ContainsWords(name, game.Home.DisplayName) || GuideText.ContainsWords(name, game.Away.DisplayName))
+        {
+            score += 9;
+        }
 
         foreach (var network in game.Broadcasts)
         {

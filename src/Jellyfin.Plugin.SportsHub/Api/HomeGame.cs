@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SportsHub.Core;
 
 namespace Jellyfin.Plugin.SportsHub.Api;
@@ -47,6 +48,12 @@ public sealed class HomeGame
     /// <summary>Gets how many channels air it (a rough measure of how big the game is).</summary>
     public int Airings { get; init; }
 
+    /// <summary>Gets the Jellyfin id of the game's item in the Live Sports library, which plays the best working channel, if there is one.</summary>
+    public string? GameItemId { get; init; }
+
+    /// <summary>Gets the channels to choose from, best first.</summary>
+    public IReadOnlyList<HomeSource> Sources { get; init; } = [];
+
     /// <summary>
     /// Builds the page's copy of a matched game.
     /// </summary>
@@ -54,8 +61,10 @@ public sealed class HomeGame
     /// <param name="airing">The airing to offer.</param>
     /// <param name="airings">How many channels air it.</param>
     /// <param name="leagueChannel">The league channel showing it now.</param>
+    /// <param name="gameItemId">The id of the game's item in the Live Sports library.</param>
+    /// <param name="sources">The channels to choose from.</param>
     /// <returns>The page copy.</returns>
-    public static HomeGame From(MatchedGame match, GuideProgram airing, int airings, string? leagueChannel)
+    public static HomeGame From(MatchedGame match, GuideProgram airing, int airings, string? leagueChannel, string? gameItemId, IReadOnlyList<HomeSource> sources)
     {
         ArgumentNullException.ThrowIfNull(match);
         ArgumentNullException.ThrowIfNull(airing);
@@ -75,6 +84,8 @@ public sealed class HomeGame
             ChannelName = airing.ChannelName,
             LeagueChannel = leagueChannel,
             Airings = airings,
+            GameItemId = gameItemId,
+            Sources = sources,
         };
     }
 }

@@ -34,6 +34,7 @@ public class SportsHubAdminController : ControllerBase
     private readonly IServerApplicationHost _appHost;
     private readonly IConfigurationManager _config;
     private readonly ITunerHostManager _tunerHostManager;
+    private readonly GameSources _sources;
     private readonly IListingsManager _listingsManager;
 
     /// <summary>
@@ -44,18 +45,21 @@ public class SportsHubAdminController : ControllerBase
     /// <param name="config">Instance of the <see cref="IConfigurationManager"/> interface.</param>
     /// <param name="tunerHostManager">Instance of the <see cref="ITunerHostManager"/> interface.</param>
     /// <param name="listingsManager">Instance of the <see cref="IListingsManager"/> interface.</param>
+    /// <param name="sources">The game sources.</param>
     public SportsHubAdminController(
         SportsSnapshotService snapshots,
         IServerApplicationHost appHost,
         IConfigurationManager config,
         ITunerHostManager tunerHostManager,
-        IListingsManager listingsManager)
+        IListingsManager listingsManager,
+        GameSources sources)
     {
         _snapshots = snapshots;
         _appHost = appHost;
         _config = config;
         _tunerHostManager = tunerHostManager;
         _listingsManager = listingsManager;
+        _sources = sources;
     }
 
     /// <summary>
@@ -90,6 +94,7 @@ public class SportsHubAdminController : ControllerBase
                     c.Name,
                     Now = entry is null ? null : entry.Match.Game.Title,
                     Source = entry?.Match.Primary.ChannelName,
+                    Quality = entry is null ? null : _sources.QualityLabel(entry.Match.Primary.ChannelId),
                     Starts = entry?.Start,
                     Games = c.Entries.Count,
                 };

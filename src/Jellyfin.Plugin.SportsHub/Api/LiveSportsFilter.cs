@@ -41,6 +41,7 @@ public sealed class LiveSportsFilter : IAsyncActionFilter
     private readonly IUserManager _userManager;
     private readonly UserChannelAccess _access;
     private readonly SportsSnapshotService _snapshots;
+    private readonly GameSources _sources;
     private readonly ILogger<LiveSportsFilter> _logger;
 
     /// <summary>
@@ -50,13 +51,15 @@ public sealed class LiveSportsFilter : IAsyncActionFilter
     /// <param name="userManager">Instance of the <see cref="IUserManager"/> interface.</param>
     /// <param name="access">The channel access service.</param>
     /// <param name="snapshots">The snapshot service.</param>
+    /// <param name="sources">The game sources.</param>
     /// <param name="logger">The logger.</param>
-    public LiveSportsFilter(ILibraryManager libraryManager, IUserManager userManager, UserChannelAccess access, SportsSnapshotService snapshots, ILogger<LiveSportsFilter> logger)
+    public LiveSportsFilter(ILibraryManager libraryManager, IUserManager userManager, UserChannelAccess access, SportsSnapshotService snapshots, GameSources sources, ILogger<LiveSportsFilter> logger)
     {
         _libraryManager = libraryManager;
         _userManager = userManager;
         _access = access;
         _snapshots = snapshots;
+        _sources = sources;
         _logger = logger;
     }
 
@@ -191,6 +194,14 @@ public sealed class LiveSportsFilter : IAsyncActionFilter
                 info.MediaSources = [.. info.MediaSources.Select(WithoutAddress)];
                 return info;
             case BaseItemDto item when IsOurs(item.ChannelId):
+                // Jellyfin only knows an item's sources once it plays. Apps that let people choose a version read them here.
+                if (Game(item.Id) is not null
+                    && await _sources.GetAsync(_libraryManager.GetItemById(item.Id)?.ExternalId, cancellationToken).ConfigureAwait(false) is { Count: > 1 } choices)
+                {
+                    item.MediaSources = [.. choices];
+                    item.MediaSourceCount = choices.Count;
+                }
+
                 return WithoutSources(item);
             case QueryResult<BaseItemDto> list when page is not null || list.Items.Any(i => IsOurs(i.ChannelId)):
                 var shown = await ShownAsync(list.Items, viewer, seesAll, cancellationToken).ConfigureAwait(false);

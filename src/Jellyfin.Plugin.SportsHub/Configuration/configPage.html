@@ -34,6 +34,10 @@
                         <input is="emby-input" type="text" id="AvoidedChannelWords" label="Avoid channels whose names contain" />
                         <div class="fieldDescription">Comma-separated, for example "Deportes, Catch-up".</div>
                     </div>
+                    <div class="checkboxContainer">
+                        <label><input is="emby-checkbox" type="checkbox" id="TestSources" /><span>Test channels to find the best picture</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Opens a few channels of each live game for some seconds, one at a time, and only while nobody is watching or recording. The results decide which channel plays first.</div>
+                    </div>
                     <div class="inputContainer">
                         <input is="emby-input" type="text" id="TimeZoneId" label="Time zone" />
                         <div class="fieldDescription">For game times shown in the guide, for example America/New_York.</div>
@@ -72,7 +76,7 @@
                         status.appendChild(text('div', s.MatchedGameCount + ' of ' + s.ScheduleGameCount + ' scheduled games found on your channels (' + s.GuideProgramCount + ' league guide listings read).'));
                         var list = document.createElement('ul');
                         s.Channels.forEach(function (c) {
-                            list.appendChild(text('li', c.Name + ': ' + (c.Now ? c.Now + ' (from ' + c.Source + ')' : 'nothing scheduled') + ', ' + c.Games + ' games planned'));
+                            list.appendChild(text('li', c.Name + ': ' + (c.Now ? c.Now + ' (from ' + c.Source + (c.Quality ? ', ' + c.Quality : '') + ')' : 'nothing scheduled') + ', ' + c.Games + ' games planned'));
                         });
                         status.appendChild(list);
                         var ready = s.TunerAdded && s.GuideAdded;
@@ -89,6 +93,7 @@
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         numbers.concat(texts).forEach(function (k) { el(k).value = config[k]; });
                         el('ShowInWebClient').checked = config.ShowInWebClient;
+                        el('TestSources').checked = config.TestSources;
                         el('StreamLinksLocalOnly').checked = config.StreamLinksLocalOnly;
                         Dashboard.hideLoadingMsg();
                     });
@@ -108,6 +113,7 @@
                         numbers.forEach(function (k) { config[k] = parseInt(el(k).value, 10) || 0; });
                         texts.forEach(function (k) { config[k] = el(k).value; });
                         config.ShowInWebClient = el('ShowInWebClient').checked;
+                        config.TestSources = el('TestSources').checked;
                         config.StreamLinksLocalOnly = el('StreamLinksLocalOnly').checked;
                         ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);

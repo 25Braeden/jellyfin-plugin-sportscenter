@@ -42,9 +42,12 @@ namespace Jellyfin.Plugin.SportsHub.Tests;
 public sealed class LiveSportsAccessTests : IDisposable
 {
     private const string Secret = "http://provider.example/live/user/hunter2/1.ts";
+    private const string BackupSecret = "http://provider.example/live/user/hunter2/2.ts";
 
     private static readonly Guid _library = Guid.NewGuid();
     private static readonly Guid _channel = Guid.NewGuid();
+    private static readonly Guid _backup = Guid.NewGuid();
+    private static readonly Guid _item = Guid.NewGuid();
 
     private readonly string _folder = Directory.CreateTempSubdirectory("sportshub-tests").FullName;
     private readonly Dictionary<Guid, BaseItem> _items = [];
@@ -55,7 +58,9 @@ public sealed class LiveSportsAccessTests : IDisposable
     private readonly UserChannelAccess _access;
     private readonly SportsSnapshotService _snapshots;
     private readonly StreamTickets _tickets = new();
-    private readonly StreamResolver _resolver;
+    private readonly StreamOpener _opener;
+    private readonly ChannelQualityStore _quality;
+    private readonly Provider _provider = new();
     private readonly TileService _tiles;
     private readonly LiveSportsChannel _live;
     private readonly LiveSportsFilter _filter;
@@ -70,14 +75,17 @@ public sealed class LiveSportsAccessTests : IDisposable
 
         _items[_library] = new Channel { Id = _library, Name = LiveSportsChannel.LibraryName };
         _items[_channel] = new LiveTvChannel { Id = _channel, Name = "ESPN", ExternalId = "m3u_1" };
+        _items[_backup] = new LiveTvChannel { Id = _backup, Name = "Backup", ExternalId = "m3u_2" };
         var library = new Mock<ILibraryManager>();
         library.Setup(m => m.GetNewItemId(It.IsAny<string>(), typeof(Channel))).Returns(_library);
+        library.Setup(m => m.GetNewItemId(It.IsAny<string>(), typeof(Video))).Returns(_item);
         library.Setup(m => m.GetItemById(It.IsAny<Guid>())).Returns((Guid id) => _items.GetValueOrDefault(id));
         library.Setup(m => m.GetItemIds(It.IsAny<InternalItemsQuery>())).Returns((InternalItemsQuery q) =>
-            q.IncludeItemTypes.Contains(BaseItemKind.LiveTvChannel) && !q.ExcludeInheritedTags.Contains("sports") ? [_channel] : []);
+            q.IncludeItemTypes.Contains(BaseItemKind.LiveTvChannel) && !q.ExcludeInheritedTags.Contains("sports") ? [_channel, _backup] : []);
 
         var host = new Mock<ITunerHost>();
         host.Setup(h => h.GetChannelStreamMediaSources("m3u_1", It.IsAny<CancellationToken>())).ReturnsAsync([new MediaSourceInfo { Path = Secret }]);
+        host.Setup(h => h.GetChannelStreamMediaSources("m3u_2", It.IsAny<CancellationToken>())).ReturnsAsync([new MediaSourceInfo { Path = BackupSecret }]);
         var tuners = new Mock<ITunerHostManager>();
         tuners.Setup(t => t.TunerHosts).Returns([host.Object]);
         var app = new Mock<IServerApplicationHost>();
@@ -86,14 +94,17 @@ public sealed class LiveSportsAccessTests : IDisposable
         paths.Setup(p => p.CachePath).Returns(_folder);
         paths.Setup(p => p.DataPath).Returns(_folder);
 
+        _quality = new ChannelQualityStore(paths.Object, NullLogger<ChannelQualityStore>.Instance);
         _access = new UserChannelAccess(library.Object, userManager.Object);
-        _snapshots = new SportsSnapshotService(null!, null!, NullLogger<SportsSnapshotService>.Instance);
-        _resolver = new StreamResolver(library.Object, tuners.Object, NullLogger<StreamResolver>.Instance);
+        _snapshots = new SportsSnapshotService(null!, null!, _quality, NullLogger<SportsSnapshotService>.Instance);
+        var resolver = new StreamResolver(library.Object, tuners.Object, NullLogger<StreamResolver>.Instance);
+        _opener = new StreamOpener(resolver, _quality, NullLogger<StreamOpener>.Instance, _provider) { Patience = TimeSpan.FromMilliseconds(200), LastPatience = TimeSpan.FromMilliseconds(400) };
         var web = new Mock<IHttpClientFactory>();
         web.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(() => new HttpClient(new Offline()));
         _tiles = new TileService(web.Object, paths.Object, NullLogger<TileService>.Instance);
-        _live = new LiveSportsChannel(_snapshots, _access, _resolver, userManager.Object, library.Object, _tiles, _tickets, app.Object, NullLogger<LiveSportsChannel>.Instance);
-        _filter = new LiveSportsFilter(library.Object, userManager.Object, _access, _snapshots, NullLogger<LiveSportsFilter>.Instance);
+        var sources = new GameSources(_snapshots, _access, resolver, _quality, _tickets, app.Object);
+        _live = new LiveSportsChannel(_snapshots, _access, sources, userManager.Object, library.Object, _tiles, NullLogger<LiveSportsChannel>.Instance);
+        _filter = new LiveSportsFilter(library.Object, userManager.Object, _access, _snapshots, sources, NullLogger<LiveSportsFilter>.Instance);
 
         var now = DateTimeOffset.UtcNow;
         var game = new ScheduledGame
@@ -101,7 +112,8 @@ public sealed class LiveSportsAccessTests : IDisposable
             Id = "401", League = League.Nba, Start = now.AddHours(-1), State = GameState.Live, Away = new TeamInfo { Nickname = "Lakers" }, Home = new TeamInfo { Nickname = "Suns" },
         };
         var airing = new GuideProgram { Id = "p", ChannelId = _channel.ToString("N"), ChannelName = "ESPN", Title = "NBA", Start = now.AddHours(-1), End = now.AddHours(2) };
-        _snapshots.Use(new SportsSnapshot(now, [new MatchedGame(game, [airing], 1)], [], 1, 1));
+        var backup = new GuideProgram { Id = "q", ChannelId = _backup.ToString("N"), ChannelName = "Backup", Title = "NBA", Start = now.AddHours(-1), End = now.AddHours(2) };
+        _snapshots.Use(new SportsSnapshot(now, [new MatchedGame(game, [airing, backup], 2)], [], 1, 1));
     }
 
     private string GameId => new GameKey("nba", "401", "live", _access.GroupOf(_a)).ToString();
@@ -109,6 +121,8 @@ public sealed class LiveSportsAccessTests : IDisposable
     public void Dispose()
     {
         _snapshots.Dispose();
+        _opener.Dispose();
+        _provider.Dispose();
         _tiles.Dispose();
         Directory.Delete(_folder, true);
     }
@@ -144,10 +158,103 @@ public sealed class LiveSportsAccessTests : IDisposable
     [Fact]
     public async Task The_source_is_an_internal_link_without_the_providers_address()
     {
-        var source = Assert.Single(await _live.GetChannelItemMediaInfo(GameId, CancellationToken.None));
-        Assert.StartsWith("http://127.0.0.1:8096/SportsHub/LiveSports/stream?ticket=", source.Path, StringComparison.Ordinal);
-        Assert.DoesNotContain("provider.example", System.Text.Json.JsonSerializer.Serialize(source), StringComparison.Ordinal);
-        Assert.False(source.SupportsDirectPlay);
+        _quality.Tested(_channel.ToString("N"), new StreamQuality(1080, 59.94, 5.5, "h264", 1));
+        var sources = (await _live.GetChannelItemMediaInfo(GameId, CancellationToken.None)).ToList();
+        Assert.Equal(["Best available", "ESPN (1080p, 60 fps, 5.5 Mb/s)", "Backup"], sources.Select(s => s.Name));
+        Assert.Equal(_item.ToString("N"), sources[0].Id);
+        Assert.Equal(3, sources.Select(s => s.Id).Distinct().Count());
+        Assert.All(sources, s => Assert.StartsWith("http://127.0.0.1:8096/SportsHub/LiveSports/stream?ticket=", s.Path, StringComparison.Ordinal));
+        Assert.All(sources, s => Assert.False(s.SupportsDirectPlay));
+        Assert.DoesNotContain("provider.example", System.Text.Json.JsonSerializer.Serialize(sources), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Details_of_a_game_offer_its_sources_without_addresses()
+    {
+        var (result, _) = await Call("A", "UserLibrary", "GetItem", new() { ["itemId"] = AddGame(GameId) }, new ObjectResult(Dto(_items.Last().Key)));
+        var item = (BaseItemDto)((ObjectResult)result!).Value!;
+        Assert.Equal(["Best available", "ESPN", "Backup"], item.MediaSources.Select(s => s.Name));
+        Assert.All(item.MediaSources, s => Assert.Null(s.Path));
+    }
+
+    [Fact]
+    public async Task The_next_channel_plays_when_the_best_does_not_start()
+    {
+        var automatic = _tickets.Create(GameId, string.Empty);
+        Assert.Equal((200, Secret), await Open(automatic, "127.0.0.1", null));
+        _provider.Broken.Add(Secret);
+        Assert.Equal((200, BackupSecret), await Open(automatic, "127.0.0.1", null));
+        Assert.True(_quality.FailedLately(_channel.ToString("N")));
+
+        // The broken one isn't tried again right away.
+        _provider.Asked.Clear();
+        Assert.Equal((200, BackupSecret), await Open(automatic, "127.0.0.1", null));
+        Assert.Equal([BackupSecret], _provider.Asked);
+    }
+
+    [Fact]
+    public async Task A_stream_that_sends_nothing_is_skipped()
+    {
+        _provider.Silent.Add(Secret);
+        Assert.Equal((200, BackupSecret), await Open(_tickets.Create(GameId, string.Empty), "127.0.0.1", null));
+    }
+
+    [Fact]
+    public async Task A_channel_the_viewer_chose_is_not_replaced()
+    {
+        _provider.Broken.Add(Secret);
+        Assert.Equal((502, string.Empty), await Open(_tickets.Create(GameId, _channel.ToString("N")), "127.0.0.1", null));
+        Assert.Equal([Secret], _provider.Asked);
+    }
+
+    [Fact]
+    public void Test_results_survive_a_restart_and_failures_wear_off()
+    {
+        var paths = new Mock<IApplicationPaths>();
+        paths.Setup(p => p.DataPath).Returns(_folder);
+        var clock = new Clock();
+        var store = new ChannelQualityStore(paths.Object, NullLogger<ChannelQualityStore>.Instance, clock);
+        store.Tested("a", new StreamQuality(1080, 30, 5, "h264", 1));
+        store.Failed("a");
+        Assert.True(store.Score("a") < 0);
+        clock.Now += ChannelQualityStore.FailureMemory;
+        Assert.Equal(11, store.Score("a"));
+        Assert.Equal(11, new ChannelQualityStore(paths.Object, NullLogger<ChannelQualityStore>.Instance, clock).Score("a"));
+        clock.Now += ChannelQualityStore.QualityMemory;
+        Assert.Equal(0, store.Score("a"));
+    }
+
+    [Fact]
+    public void Tests_make_room_for_viewers()
+    {
+        var clock = new Clock();
+        var activity = new StreamActivity(clock);
+        var test = activity.TryStartTest(CancellationToken.None);
+        Assert.NotNull(test);
+        Assert.Null(activity.TryStartTest(CancellationToken.None));
+        var viewer = activity.Watching();
+        Assert.True(test.IsCancellationRequested);
+        activity.EndTest();
+        clock.Now += StreamActivity.Pause;
+        Assert.Null(activity.TryStartTest(CancellationToken.None));
+        viewer.Dispose();
+        Assert.NotNull(activity.TryStartTest(CancellationToken.None));
+        activity.EndTest();
+    }
+
+    [Fact]
+    public async Task Tests_cover_a_live_games_channels_once()
+    {
+        var games = (await _snapshots.GetAsync(CancellationToken.None)).Games;
+        var none = new Dictionary<string, int>();
+        var skip = new HashSet<string>();
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal("ESPN", SourceTester.Next(games, _quality, none, skip, now)?.Airing.ChannelName);
+        _quality.Tested(_channel.ToString("N"), new StreamQuality(1080, 30, 5, "h264", 1));
+        Assert.Equal("Backup", SourceTester.Next(games, _quality, none, skip, now)?.Airing.ChannelName);
+        Assert.Null(SourceTester.Next(games, _quality, new Dictionary<string, int> { ["401"] = SourceTester.MaxPerGame }, skip, now));
+        _quality.Failed(_backup.ToString("N"));
+        Assert.Null(SourceTester.Next(games, _quality, none, skip, now));
     }
 
     [Fact]
@@ -159,14 +266,14 @@ public sealed class LiveSportsAccessTests : IDisposable
     }
 
     [Theory]
-    [InlineData("127.0.0.1", null, 302)]
+    [InlineData("127.0.0.1", null, 200)]
     [InlineData("127.0.0.1", "X-Forwarded-For", 404)]
     [InlineData("203.0.113.9", null, 404)]
     public async Task The_internal_link_answers_only_this_server(string from, string? header, int expected)
     {
         var (status, location) = await Open(_tickets.Create(GameId, _channel.ToString("N")), from, header);
         Assert.Equal(expected, status);
-        Assert.Equal(expected == 302 ? Secret : string.Empty, location);
+        Assert.Equal(expected == 200 ? Secret : string.Empty, location);
     }
 
     [Fact]
@@ -302,7 +409,7 @@ public sealed class LiveSportsAccessTests : IDisposable
         return item.Id;
     }
 
-    private async Task<(int Status, string Location)> Open(string ticket, string from, string? header)
+    private async Task<(int Status, string Body)> Open(string ticket, string from, string? header)
     {
         var context = new DefaultHttpContext();
         context.Connection.RemoteIpAddress = IPAddress.Parse(from);
@@ -312,12 +419,16 @@ public sealed class LiveSportsAccessTests : IDisposable
             context.Request.Headers[header] = "203.0.113.9";
         }
 
-        var controller = new LiveSportsStreamController(_tickets, _snapshots, _access, _resolver, NullLogger<LiveSportsStreamController>.Instance)
+        var controller = new LiveSportsStreamController(_tickets, _snapshots, _access, _opener, new StreamActivity(), NullLogger<LiveSportsStreamController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = context },
         };
+        // The fake provider's streams hold nothing but their own address.
+        using var body = new MemoryStream();
+        context.Response.Body = body;
         var result = await controller.GetStream(ticket, CancellationToken.None);
-        return (Assert.IsAssignableFrom<StatusCodeResult>(result).StatusCode, context.Response.Headers.Location.ToString());
+        Assert.Empty(context.Response.Headers.Location.ToString());
+        return ((result as StatusCodeResult)?.StatusCode ?? context.Response.StatusCode, System.Text.Encoding.UTF8.GetString(body.ToArray()));
     }
 
     private async Task<(IActionResult? Result, bool Ran)> Call(string who, string controller, string action, Dictionary<string, object?> arguments, IActionResult answer)
@@ -337,6 +448,34 @@ public sealed class LiveSportsAccessTests : IDisposable
             return Task.FromResult(executed);
         });
         return (ran ? executed.Result : executing.Result, ran);
+    }
+
+    private sealed class Provider : HttpMessageHandler
+    {
+        public HashSet<string> Broken { get; } = [];
+
+        public HashSet<string> Silent { get; } = [];
+
+        public List<string> Asked { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var address = request.RequestUri!.ToString();
+            Asked.Add(address);
+            if (Silent.Contains(address))
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return Broken.Contains(address) ? new HttpResponseMessage(HttpStatusCode.Forbidden) : new HttpResponseMessage { Content = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(address)) };
+        }
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class Offline : HttpMessageHandler

@@ -5,7 +5,7 @@ Sports Hub is developed against a throwaway Jellyfin 12.4 in Docker, never again
 ## One-time setup
 
 ```sh
-mkdir -p dev/test-media && cp /path/to/any-video.ts dev/test-media/live.ts   # any MPEG-TS clip
+scripts/make_test_streams.sh                     # fake streams of different quality (needs ffmpeg)
 scripts/make_test_guide.py                       # fake sports channels + guide from today's ESPN schedule
 docker compose -f dev/docker-compose.yml up -d   # Jellyfin at http://localhost:8099
 ```
@@ -16,12 +16,13 @@ docker compose -f dev/docker-compose.yml up -d   # Jellyfin at http://localhost:
 dotnet test SportsHub.sln
 scripts/deploy_local.sh     # build, install into dev/state/config/plugins, restart the container
 scripts/dev_check.py        # set the server up if needed and check the league channels end to end
+scripts/play_check.py       # play every live game there, through dead and silent channels too
 ```
 
 `scripts/dev_check.py` finishes the startup wizard (admin password `dev`, or `SPORTSHUB_DEV_PASSWORD`),
 adds the fake tuner and guide, refreshes the guide, presses Sports Hub's setup, refreshes again and
 checks that games were matched, the league channels exist with games in their guide, a stream link
-redirects to the right fake channel from inside the server, and is refused from outside it.
+sends video from inside the server, and is refused from outside it.
 
 The fake guide (`scripts/make_test_guide.py`) writes each game the ways real IPTV guides do: a generic
 "Live: NBA" title with a description, a team channel with the matchup in the title, a local station

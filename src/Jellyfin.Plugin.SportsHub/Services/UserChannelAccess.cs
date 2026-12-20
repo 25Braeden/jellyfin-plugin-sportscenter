@@ -54,6 +54,24 @@ public sealed class UserChannelAccess
     }
 
     /// <summary>
+    /// Gets the id Jellyfin gives a game's item in the Live Sports library, whether or not it has made the item yet.
+    /// </summary>
+    /// <param name="externalId">The item's external id.</param>
+    /// <returns>The item id.</returns>
+    public Guid GameItemId(string externalId)
+
+        // Jellyfin.LiveTv/Channels/ChannelManager.cs, GetIdToHash.
+        => _libraryManager.GetNewItemId(externalId + LiveSportsChannel.LibraryName + "16", typeof(Video));
+
+    /// <summary>
+    /// Gets the id Jellyfin gives a folder of the Live Sports library.
+    /// </summary>
+    /// <param name="folder">The folder, such as "live".</param>
+    /// <returns>The item id.</returns>
+    public Guid FolderItemId(string folder)
+        => _libraryManager.GetNewItemId(LiveSportsChannel.FolderPrefix + folder + LiveSportsChannel.LibraryName + "16", typeof(Folder));
+
+    /// <summary>
     /// Gets a user's access group: users whose Live TV channels Jellyfin filters by the same rules. It covers every
     /// rule <see cref="VisibleChannelIds"/> applies (InternalItemsQuery.SetUser), and only changes when an
     /// administrator changes the user's access.

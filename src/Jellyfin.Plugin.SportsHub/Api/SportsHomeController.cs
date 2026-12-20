@@ -27,6 +27,8 @@ public class SportsHomeController : ControllerBase
     private readonly SportsSnapshotService _snapshots;
     private readonly UserChannelAccess _access;
     private readonly IUserManager _userManager;
+    private readonly GameSources _sources;
+    private readonly GameItems _items;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SportsHomeController"/> class.
@@ -34,11 +36,15 @@ public class SportsHomeController : ControllerBase
     /// <param name="snapshots">The snapshot service.</param>
     /// <param name="access">The channel access service.</param>
     /// <param name="userManager">Instance of the <see cref="IUserManager"/> interface.</param>
-    public SportsHomeController(SportsSnapshotService snapshots, UserChannelAccess access, IUserManager userManager)
+    /// <param name="sources">The game sources.</param>
+    /// <param name="items">The game items.</param>
+    public SportsHomeController(SportsSnapshotService snapshots, UserChannelAccess access, IUserManager userManager, GameSources sources, GameItems items)
     {
         _snapshots = snapshots;
         _access = access;
         _userManager = userManager;
+        _sources = sources;
+        _items = items;
     }
 
     /// <summary>
@@ -99,6 +105,7 @@ public class SportsHomeController : ControllerBase
         var snapshot = await _snapshots.GetAsync(cancellationToken).ConfigureAwait(false);
         var now = DateTimeOffset.UtcNow;
 
+        var group = _access.GroupOf(user);
         var games = new List<HomeGame>();
         foreach (var match in snapshot.Games)
         {
@@ -108,8 +115,17 @@ public class SportsHomeController : ControllerBase
                 continue;
             }
 
+            var isLive = match.Game.State == GameState.Live;
+            HomeSource[] choices = isLive
+                ? [.. _sources.Choices(match, visible).Select(a => new HomeSource(a.ChannelId, a.ChannelName, _sources.QualityLabel(a.ChannelId)))]
+                : [];
             var leagueChannel = snapshot.Channels.FirstOrDefault(c => c.At(now)?.Match.Game.Id == match.Game.Id);
-            games.Add(HomeGame.From(match, airing, match.Airings.Count, leagueChannel?.Name));
+            games.Add(HomeGame.From(match, airing, match.Airings.Count, leagueChannel?.Name, isLive ? _items.Find(match, group) : null, choices));
+        }
+
+        if (games.Any(g => g.State == "Live" && g.GameItemId is null))
+        {
+            _items.MakeSoon();
         }
 
         var live = games.Where(g => g.State == "Live").ToList();

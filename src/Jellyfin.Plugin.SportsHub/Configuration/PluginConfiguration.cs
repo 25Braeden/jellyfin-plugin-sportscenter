@@ -30,6 +30,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets comma-separated words; channels whose names contain one are picked last.</summary>
     public string AvoidedChannelWords { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether channels of live games are tested briefly, while nobody is watching, to
+    /// find the best picture.
+    /// </summary>
+    public bool TestSources { get; set; } = true;
+
     /// <summary>Gets or sets the time zone for game times in guide text and for the schedule day.</summary>
     public string TimeZoneId { get; set; } = "America/New_York";
 

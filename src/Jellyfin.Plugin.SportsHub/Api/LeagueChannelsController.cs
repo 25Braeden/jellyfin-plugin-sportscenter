@@ -27,7 +27,8 @@ namespace Jellyfin.Plugin.SportsHub.Api;
 public class LeagueChannelsController : ControllerBase
 {
     private readonly SportsSnapshotService _snapshots;
-    private readonly StreamResolver _resolver;
+    private readonly StreamOpener _opener;
+    private readonly StreamActivity _activity;
     private readonly SlateVideo _slate;
     private readonly IServerApplicationHost _appHost;
     private readonly ILogger<LeagueChannelsController> _logger;
@@ -36,14 +37,16 @@ public class LeagueChannelsController : ControllerBase
     /// Initializes a new instance of the <see cref="LeagueChannelsController"/> class.
     /// </summary>
     /// <param name="snapshots">The snapshot service.</param>
-    /// <param name="resolver">The stream resolver.</param>
+    /// <param name="opener">The stream opener.</param>
+    /// <param name="activity">The viewer activity.</param>
     /// <param name="slate">The empty-channel video.</param>
     /// <param name="appHost">Instance of the <see cref="IServerApplicationHost"/> interface.</param>
     /// <param name="logger">The logger.</param>
-    public LeagueChannelsController(SportsSnapshotService snapshots, StreamResolver resolver, SlateVideo slate, IServerApplicationHost appHost, ILogger<LeagueChannelsController> logger)
+    public LeagueChannelsController(SportsSnapshotService snapshots, StreamOpener opener, StreamActivity activity, SlateVideo slate, IServerApplicationHost appHost, ILogger<LeagueChannelsController> logger)
     {
         _snapshots = snapshots;
-        _resolver = resolver;
+        _opener = opener;
+        _activity = activity;
         _slate = slate;
         _appHost = appHost;
         _logger = logger;
@@ -105,16 +108,17 @@ public class LeagueChannelsController : ControllerBase
     }
 
     /// <summary>
-    /// Redirects to the stream of the game a league channel shows right now.
+    /// Sends the stream of the game a league channel shows right now, from its best working channel.
     /// </summary>
     /// <param name="league">The league slug, such as "nba".</param>
     /// <param name="number">The channel number within the league.</param>
     /// <param name="key">The access key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A redirect, or a "no game on" video when nothing is on.</returns>
+    /// <returns>The stream (a redirect when it is a playlist), or a "no game on" video when nothing is on.</returns>
     [HttpGet("{league}/{number:int}/stream")]
     [HttpHead("{league}/{number:int}/stream")]
     [ProducesResponseType(StatusCodes.Status302Found)]
+    [ProducesResponseType(StatusCodes.Status502BadGateway)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult> GetStream([FromRoute] string league, [FromRoute] int number, [FromQuery] string? key, CancellationToken cancellationToken)
@@ -138,17 +142,22 @@ public class LeagueChannelsController : ControllerBase
             return await Slate(cancellationToken).ConfigureAwait(false);
         }
 
-        var resolved = await _resolver.ResolveAsync(entry, cancellationToken).ConfigureAwait(false);
-        if (resolved is null)
+        if (HttpMethods.IsHead(Request.Method))
         {
-            _logger.LogWarning("Sports Hub: {Channel} has no playable channel for {Game}", channel.Name, entry.Match.Game.Title);
-            return await Slate(cancellationToken).ConfigureAwait(false);
+            Response.ContentType = "video/mp2t";
+            return Ok();
         }
 
-        _logger.LogInformation("Sports Hub: {Channel} -> {Game} on {Source}", channel.Name, entry.Match.Game.Title, resolved.Value.Airing.ChannelName);
-        // Not Redirect(): ASP.NET logs the address it redirects to.
-        Response.Headers.Location = resolved.Value.Url;
-        return StatusCode(StatusCodes.Status302Found);
+        using var watching = _activity.Watching();
+        using var stream = await _opener.OpenAsync(entry.Match, null, cancellationToken).ConfigureAwait(false);
+        if (stream is null)
+        {
+            _logger.LogWarning("Sports Hub: {Channel} has no working channel for {Game}", channel.Name, entry.Match.Game.Title);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+
+        _logger.LogInformation("Sports Hub: {Channel} -> {Game} on {Source}", channel.Name, entry.Match.Game.Title, stream.Airing.ChannelName);
+        return await StreamRelay.SendAsync(Response, stream, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<ActionResult> Slate(CancellationToken cancellationToken)
