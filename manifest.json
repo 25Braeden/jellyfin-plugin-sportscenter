@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/25Braeden/jellyfin-plugin-sportscenter/main/assets/sportshub.png",
     "versions": [
       {
+        "version": "0.3.0.0",
+        "changelog": "Plays the best working channel for each game, skips channels that don't start, and adds a source picker to Live Sports.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/25Braeden/jellyfin-plugin-sportscenter/releases/download/v0.3.0.0/SportsHub_0.3.0.0_jellyfin-12.2.zip",
+        "checksum": "75f0e8ea1866ed23286b114e5f5770c2",
+        "timestamp": "2026-12-20T22:35:12Z"
+      },
+      {
         "version": "0.2.1.0",
         "changelog": "Live Sports: only signed-in users with the channel can play a game, provider addresses stay on the server, and one user's view no longer hides games from others.",
         "targetAbi": "12.2.0.0",
