@@ -59,12 +59,13 @@ public sealed class GuideReader
         var untagged = new List<LiveTvProgram>();
         foreach (var word in LeagueCategories.TitleWords)
         {
+            // Jellyfin compares NameContains with the item's lower-case CleanName, case-sensitively ("nfl football").
             foreach (var item in _libraryManager.GetItemList(new InternalItemsQuery
             {
                 IncludeItemTypes = [BaseItemKind.LiveTvProgram],
                 MinEndDate = from.UtcDateTime,
                 MaxStartDate = to.UtcDateTime,
-                NameContains = word,
+                NameContains = word.ToLowerInvariant(),
                 DtoOptions = new DtoOptions(true),
             }).OfType<LiveTvProgram>())
             {
