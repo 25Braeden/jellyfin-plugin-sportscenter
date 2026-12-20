@@ -5,7 +5,7 @@
 A Jellyfin server plugin that makes live sports in Live TV easy to find, in a modern
 streaming-app style. Built for IPTV setups where games are spread across hundreds of channels.
 
-> **Status: v0.2.0.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
+> **Status: v0.2.1.0, early.** Tested end to end on a local Jellyfin 12.4 server with a generated guide.
 > It has not been run on many real IPTV guides yet, so try it on a test server first and read
 > [Known limitations](#known-limitations).
 
@@ -67,8 +67,18 @@ Restart Jellyfin.
    logos and scores. To turn the web design off, use Dashboard > Plugins > Sports Hub. Nothing is written to
    Jellyfin's web files: the plugin adds its script to the start page as it is sent.
 
+## Who can watch
+
+A game in the **Live Sports** library plays only for a signed-in user who may see a channel that airs it. Jellyfin's own
+settings decide that: Live TV access, blocked and allowed tags and parental ratings (LiveTvAccess works through these tags).
+Each user sees only their own games. The provider's stream address stays on the server: apps, and Jellyfin's log of a
+game, never get it.
+
 ## Known limitations
 
+- Pieces of a game that is already being converted for someone can be fetched without signing in by anyone who knows
+  their random file name, as with everything else Jellyfin converts. Some players need this.
+- Users with different access rules have their own copy of each game, so an API key that names no user lists it more than once.
 - Jellyfin keeps a downloaded XMLTV guide for about an hour, so the guide for the league channels can lag a
   little behind the plugin's own plan. What actually plays on a league channel always follows the live plan.
 - A game that is on keeps the league channel it already has until it ends, so viewers are not moved

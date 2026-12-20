@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Net;
 using System.Net.Mime;
 using System.Security.Cryptography;
 using System.Text;
@@ -68,7 +67,7 @@ public class LeagueChannelsController : ControllerBase
         }
 
         var snapshot = await _snapshots.GetAsync(cancellationToken).ConfigureAwait(false);
-        var baseUrl = LocalBaseUrl();
+        var baseUrl = LocalRequests.BaseUrl(_appHost);
         var m3u = LeagueLineupWriter.WriteM3u(
             snapshot.Channels,
             config.FirstChannelNumber,
@@ -121,7 +120,7 @@ public class LeagueChannelsController : ControllerBase
     public async Task<ActionResult> GetStream([FromRoute] string league, [FromRoute] int number, [FromQuery] string? key, CancellationToken cancellationToken)
     {
         var config = Config();
-        if (!KeyMatches(config, key) || (config.StreamLinksLocalOnly && !IsFromThisServer(HttpContext)))
+        if (!KeyMatches(config, key) || (config.StreamLinksLocalOnly && !LocalRequests.IsFromThisServer(HttpContext)))
         {
             return NotFound();
         }
@@ -147,28 +146,9 @@ public class LeagueChannelsController : ControllerBase
         }
 
         _logger.LogInformation("Sports Hub: {Channel} -> {Game} on {Source}", channel.Name, entry.Match.Game.Title, resolved.Value.Airing.ChannelName);
-        return Redirect(resolved.Value.Url);
-    }
-
-    /// <summary>
-    /// Gets whether a request comes from this machine (Jellyfin's own tuner fetching the stream).
-    /// </summary>
-    /// <param name="context">The request.</param>
-    /// <returns>Whether the caller is local.</returns>
-    internal static bool IsFromThisServer(HttpContext context)
-    {
-        var remote = context.Connection.RemoteIpAddress;
-        if (remote is null)
-        {
-            return false;
-        }
-
-        if (remote.IsIPv4MappedToIPv6)
-        {
-            remote = remote.MapToIPv4();
-        }
-
-        return IPAddress.IsLoopback(remote) || remote.Equals(context.Connection.LocalIpAddress);
+        // Not Redirect(): ASP.NET logs the address it redirects to.
+        Response.Headers.Location = resolved.Value.Url;
+        return StatusCode(StatusCodes.Status302Found);
     }
 
     private async Task<ActionResult> Slate(CancellationToken cancellationToken)
@@ -194,6 +174,4 @@ public class LeagueChannelsController : ControllerBase
 
         return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(config.AccessKey), Encoding.UTF8.GetBytes(key));
     }
-
-    private string LocalBaseUrl() => _appHost.GetApiUrlForLocalAccess(IPAddress.Loopback, false).TrimEnd('/');
 }

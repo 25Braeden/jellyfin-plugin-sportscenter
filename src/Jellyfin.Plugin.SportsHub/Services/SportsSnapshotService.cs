@@ -110,6 +110,12 @@ public sealed class SportsSnapshotService : IDisposable
     /// </summary>
     public void Invalidate() => _current = null;
 
+    /// <summary>
+    /// Sets the snapshot (tests).
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    internal void Use(SportsSnapshot snapshot) => _current = snapshot;
+
     /// <inheritdoc />
     public void Dispose() => _building.Dispose();
 

@@ -1,7 +1,9 @@
+using Jellyfin.Plugin.SportsHub.Api;
 using Jellyfin.Plugin.SportsHub.Services;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.SportsHub;
@@ -21,6 +23,10 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<SlateVideo>();
         serviceCollection.AddSingleton<UserChannelAccess>();
         serviceCollection.AddSingleton<TileService>();
+        serviceCollection.AddSingleton<StreamTickets>();
+
+        // Checks every request; Jellyfin has no access rule of its own for a plugin channel's items.
+        serviceCollection.Configure<MvcOptions>(options => options.Filters.Add<LiveSportsFilter>());
 
         // Runs before Jellyfin's own request pipeline (Jellyfin.Server/Startup.cs).
         serviceCollection.AddSingleton<IStartupFilter, WebClientFilter>();

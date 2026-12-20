@@ -196,6 +196,16 @@ def main():
         print(f"Playing '{games[0]['Name']}': {len(srcs)} source(s), " + (srcs[0].get("Name", "?") if srcs else "none"))
         if not srcs:
             sys.exit("FAIL a Live Sports game has no playable source")
+        if any(s.get("Path") or s.get("RequiredHttpHeaders") for s in srcs):
+            sys.exit("FAIL a Live Sports game's source names a stream address")
+        names = [g["Name"] for g in games]
+        if len(names) != len(set(names)):
+            sys.exit("FAIL a game is listed more than once")
+        try:
+            urllib.request.urlopen(f"{BASE}/Videos/{games[0]['Id']}/stream?static=true", timeout=20)
+            sys.exit("FAIL a Live Sports game plays without signing in")
+        except urllib.error.HTTPError as e:
+            print(f"Playing it without signing in: HTTP {e.code} (refused, as it should be)")
     print("PASS")
 
 
