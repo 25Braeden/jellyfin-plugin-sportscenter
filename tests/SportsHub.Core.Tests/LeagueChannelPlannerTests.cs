@@ -25,6 +25,21 @@ public class LeagueChannelPlannerTests
     }
 
     [Fact]
+    public void Gives_a_favorite_team_the_first_channel_even_when_another_game_is_bigger()
+    {
+        var games = new[]
+        {
+            Game("1", "2026-12-20T00:00Z", "2026-12-20T02:30Z", airings: 9),
+            Game("2", "2026-12-20T00:00Z", "2026-12-20T02:30Z", airings: 2),
+        };
+
+        var plan = LeagueChannelPlanner.Plan(League.Nba, games, 2, favorites: new FavoriteTeams("x, H2"));
+
+        Assert.Equal(["2"], plan[0].Entries.Select(e => e.Match.Game.Id));
+        Assert.Equal(["1"], plan[1].Entries.Select(e => e.Match.Game.Id));
+    }
+
+    [Fact]
     public void Fills_the_lowest_free_channel_and_drops_games_with_no_room()
     {
         var games = new[]

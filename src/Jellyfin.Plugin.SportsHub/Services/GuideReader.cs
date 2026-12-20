@@ -12,7 +12,7 @@ using SportsHub.Core;
 namespace Jellyfin.Plugin.SportsHub.Services;
 
 /// <summary>
-/// Reads league-tagged programs from Jellyfin's Live TV guide.
+/// Reads league programs from Jellyfin's Live TV guide.
 /// </summary>
 public sealed class GuideReader
 {
@@ -43,18 +43,42 @@ public sealed class GuideReader
             return [];
         }
 
-        var items = _libraryManager.GetItemList(new InternalItemsQuery
+        var tagged = _libraryManager.GetItemList(new InternalItemsQuery
         {
             IncludeItemTypes = [BaseItemKind.LiveTvProgram],
             MinEndDate = from.UtcDateTime,
             MaxStartDate = to.UtcDateTime,
             Genres = leagues.Select(l => l.DisplayName()).ToArray(),
             DtoOptions = new DtoOptions(true),
-        });
+        }).OfType<LiveTvProgram>().ToList();
+
+        // Some stations (often a team's home-city station) list a game as plain "Sports" with no league category.
+        // Their titles still say "NFL Football", so look those up too; they are only matched when their text names
+        // the game.
+        var seen = tagged.Select(p => p.Id).ToHashSet();
+        var untagged = new List<LiveTvProgram>();
+        foreach (var word in LeagueCategories.TitleWords)
+        {
+            foreach (var item in _libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = [BaseItemKind.LiveTvProgram],
+                MinEndDate = from.UtcDateTime,
+                MaxStartDate = to.UtcDateTime,
+                NameContains = word,
+                DtoOptions = new DtoOptions(true),
+            }).OfType<LiveTvProgram>())
+            {
+                var league = LeagueCategories.Find(item.Genres ?? []) is null ? LeagueCategories.FromTitle(item.Name) : null;
+                if (league is { } l && leagues.Contains(l) && seen.Add(item.Id))
+                {
+                    untagged.Add(item);
+                }
+            }
+        }
 
         var channels = new Dictionary<Guid, LiveTvChannel?>();
-        var result = new List<GuideProgram>(items.Count);
-        foreach (var item in items.OfType<LiveTvProgram>())
+        var result = new List<GuideProgram>(tagged.Count + untagged.Count);
+        foreach (var (item, fromTitle) in tagged.Select(i => (i, false)).Concat(untagged.Select(i => (i, true))))
         {
             if (!channels.TryGetValue(item.ChannelId, out var channel))
             {
@@ -80,6 +104,7 @@ public sealed class GuideReader
                 Start = new DateTimeOffset(DateTime.SpecifyKind(item.StartDate, DateTimeKind.Utc)),
                 End = new DateTimeOffset(DateTime.SpecifyKind(item.EndDate ?? item.StartDate.AddHours(3), DateTimeKind.Utc)),
                 IsLive = item.IsLive,
+                LeagueFromTitle = fromTitle,
             });
         }
 

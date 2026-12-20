@@ -37,8 +37,9 @@ public static class LeagueChannelPlanner
     /// and pins for finished games, are ignored.
     /// </param>
     /// <param name="now">The current time, so a live game that runs long keeps its channel. Optional.</param>
+    /// <param name="favorites">Favorite teams; their games are placed before others, so they get the first free channel. Optional.</param>
     /// <returns>The channels, numbered from 1. Channels with no games are still returned.</returns>
-    public static IReadOnlyList<LeagueChannel> Plan(League league, IEnumerable<MatchedGame> games, int channelCount, IReadOnlyDictionary<string, int>? pinned = null, DateTimeOffset? now = null)
+    public static IReadOnlyList<LeagueChannel> Plan(League league, IEnumerable<MatchedGame> games, int channelCount, IReadOnlyDictionary<string, int>? pinned = null, DateTimeOffset? now = null, FavoriteTeams? favorites = null)
     {
         ArgumentNullException.ThrowIfNull(games);
         ArgumentOutOfRangeException.ThrowIfNegative(channelCount);
@@ -69,7 +70,7 @@ public static class LeagueChannelPlanner
             }
         }
 
-        foreach (var match in ordered.Where(m => !placed.Contains(m.Game.Id)))
+        foreach (var match in ordered.Where(m => !placed.Contains(m.Game.Id)).OrderByDescending(m => favorites?.Includes(m.Game) == true))
         {
             var entry = EntryFor(match, now);
             var lane = lanes.FirstOrDefault(l => IsFree(l, entry));

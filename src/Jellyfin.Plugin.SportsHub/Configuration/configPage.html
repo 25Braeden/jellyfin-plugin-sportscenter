@@ -27,6 +27,10 @@
                         <div class="fieldDescription">NBA 1 gets this number plus 1, NFL 1 plus 11, college football plus 21, college basketball plus 31.</div>
                     </div>
                     <div class="inputContainer">
+                        <input is="emby-input" type="text" id="FavoriteTeams" label="Favorite teams" />
+                        <div class="fieldDescription">Comma-separated team names or nicknames, for example "Ravens, Maryland". When one of them plays, its game is the featured game and gets the first league channel (NFL 1).</div>
+                    </div>
+                    <div class="inputContainer">
                         <input is="emby-input" type="text" id="PreferredChannelWords" label="Prefer channels whose names contain" />
                         <div class="fieldDescription">Comma-separated, for example "USA, HD". When a game airs on several channels, these win.</div>
                     </div>
@@ -58,7 +62,7 @@
             (function () {
                 var pluginId = 'ff4e0c5e-4e90-4d39-9731-580b3caf880b';
                 var numbers = ['NbaChannels', 'NflChannels', 'CollegeFootballChannels', 'CollegeBasketballChannels', 'FirstChannelNumber'];
-                var texts = ['PreferredChannelWords', 'AvoidedChannelWords', 'TimeZoneId'];
+                var texts = ['FavoriteTeams', 'PreferredChannelWords', 'AvoidedChannelWords', 'TimeZoneId'];
                 var page = document.querySelector('#SportsHubConfigPage');
 
                 function el(id) { return page.querySelector('#' + id); }
@@ -91,7 +95,7 @@
                 page.addEventListener('pageshow', function () {
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-                        numbers.concat(texts).forEach(function (k) { el(k).value = config[k]; });
+                        numbers.concat(texts).forEach(function (k) { el(k).value = config[k] || ''; });
                         el('ShowInWebClient').checked = config.ShowInWebClient;
                         el('TestSources').checked = config.TestSources;
                         el('StreamLinksLocalOnly').checked = config.StreamLinksLocalOnly;

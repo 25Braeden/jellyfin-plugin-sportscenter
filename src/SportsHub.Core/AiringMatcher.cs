@@ -38,7 +38,7 @@ public static class AiringMatcher
         var unconfirmed = new HashSet<GuideProgram>();
         foreach (var program in programs)
         {
-            var league = LeagueCategories.Find(program.Genres);
+            var league = LeagueCategories.Find(program.Genres) ?? (program.LeagueFromTitle ? LeagueCategories.FromTitle(program.Title) : null);
             if (league is null || GuideText.LooksLikeNonGame(program.Title))
             {
                 continue;
@@ -119,6 +119,12 @@ public static class AiringMatcher
         if (best.Score >= 2 && best.Score > runnerUp)
         {
             return (best.Game, true);
+        }
+
+        // A program without a league category (its league read from the title) must name the game.
+        if (program.LeagueFromTitle)
+        {
+            return (null, false);
         }
 
         // A generic listing ("NFL Football", "Live: College Football") with nothing that names a team or venue

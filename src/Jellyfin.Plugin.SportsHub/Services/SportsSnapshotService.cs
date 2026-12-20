@@ -143,6 +143,8 @@ public sealed class SportsSnapshotService : IDisposable
         var ranker = Ranker(config, _quality);
         var matched = AiringMatcher.Match(games, programs, ranker.Score);
 
+        var favorites = new FavoriteTeams(config.FavoriteTeams);
+
         // Keep games that are on now on the channel they already hold, so viewers are not moved mid-game.
         var pinned = LeagueChannelPlanner.CurrentAssignments(_lastChannels, now);
         var channels = new List<LeagueChannel>();
@@ -150,7 +152,7 @@ public sealed class SportsSnapshotService : IDisposable
         {
             if (counts.TryGetValue(league, out var count))
             {
-                channels.AddRange(LeagueChannelPlanner.Plan(league, matched, count, pinned, now));
+                channels.AddRange(LeagueChannelPlanner.Plan(league, matched, count, pinned, now, favorites));
             }
         }
 

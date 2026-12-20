@@ -31,6 +31,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public string AvoidedChannelWords { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets comma-separated favorite teams, such as "Ravens, Maryland". Their live games are the featured
+    /// game and get the first league channel.
+    /// </summary>
+    public string FavoriteTeams { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets a value indicating whether channels of live games are tested briefly, while nobody is watching, to
     /// find the best picture.
     /// </summary>

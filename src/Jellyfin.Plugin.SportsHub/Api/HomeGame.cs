@@ -51,6 +51,9 @@ public sealed class HomeGame
     /// <summary>Gets the Jellyfin id of the game's item in the Live Sports library, which plays the best working channel, if there is one.</summary>
     public string? GameItemId { get; init; }
 
+    /// <summary>Gets or sets a value indicating whether a favorite team plays in it.</summary>
+    public bool Favorite { get; set; }
+
     /// <summary>Gets the channels to choose from, best first.</summary>
     public IReadOnlyList<HomeSource> Sources { get; init; } = [];
 

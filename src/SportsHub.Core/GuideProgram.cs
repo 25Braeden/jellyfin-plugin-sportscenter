@@ -38,6 +38,12 @@ public sealed record GuideProgram
     /// <summary>Gets the end time.</summary>
     public required DateTimeOffset End { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether the league comes from the title ("NFL Football") because the guide gave the
+    /// program no league category. Such a program is only matched when its text names the game.
+    /// </summary>
+    public bool LeagueFromTitle { get; init; }
+
     /// <summary>Gets a value indicating whether the guide marks it as live.</summary>
     public bool IsLive { get; init; }
 }

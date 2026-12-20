@@ -95,7 +95,7 @@ public class SportsHomeController : ControllerBase
     public async Task<ActionResult<SportsHome>> GetHome(CancellationToken cancellationToken)
     {
         var claim = User.FindFirst(UserIdClaim)?.Value;
-        var user = Guid.TryParse(claim, out var userId) ? _userManager.GetUserById(userId) : null;
+        var user = Guid.TryParse(claim, out var userId) && userId != Guid.Empty ? _userManager.GetUserById(userId) : null;
         if (user is null)
         {
             return Forbid();
@@ -105,6 +105,7 @@ public class SportsHomeController : ControllerBase
         var snapshot = await _snapshots.GetAsync(cancellationToken).ConfigureAwait(false);
         var now = DateTimeOffset.UtcNow;
 
+        var favorites = new FavoriteTeams(Plugin.Instance?.Configuration.FavoriteTeams);
         var group = _access.GroupOf(user);
         var games = new List<HomeGame>();
         foreach (var match in snapshot.Games)
@@ -120,7 +121,9 @@ public class SportsHomeController : ControllerBase
                 ? [.. _sources.Choices(match, visible).Select(a => new HomeSource(a.ChannelId, a.ChannelName, _sources.QualityLabel(a.ChannelId)))]
                 : [];
             var leagueChannel = snapshot.Channels.FirstOrDefault(c => c.At(now)?.Match.Game.Id == match.Game.Id);
-            games.Add(HomeGame.From(match, airing, match.Airings.Count, leagueChannel?.Name, isLive ? _items.Find(match, group) : null, choices));
+            var game = HomeGame.From(match, airing, match.Airings.Count, leagueChannel?.Name, isLive ? _items.Find(match, group) : null, choices);
+            game.Favorite = favorites.Includes(match.Game);
+            games.Add(game);
         }
 
         if (games.Any(g => g.State == "Live" && g.GameItemId is null))
@@ -129,8 +132,9 @@ public class SportsHomeController : ControllerBase
         }
 
         var live = games.Where(g => g.State == "Live").ToList();
-        var featured = live.OrderByDescending(g => g.Airings).ThenBy(g => g.Start).FirstOrDefault()
-            ?? games.OrderBy(g => g.Start).FirstOrDefault();
+        // A favorite team's live game comes first; otherwise the live game on the most channels (usually the biggest).
+        var featured = live.OrderByDescending(g => g.Favorite).ThenByDescending(g => g.Airings).ThenBy(g => g.Start).FirstOrDefault()
+            ?? games.OrderByDescending(g => g.Favorite).ThenBy(g => g.Start).FirstOrDefault();
 
         return new SportsHome
         {

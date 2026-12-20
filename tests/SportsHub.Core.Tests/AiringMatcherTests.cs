@@ -17,6 +17,25 @@ public class AiringMatcherTests
         => Assert.Equal("401873125", MatchOne(Program("CA: CTV Montreal", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "Live: NFL Football", "The Eagles host the Seahawks in Week 15 NFL action at Lincoln Financial Field.", Nfl)));
 
     [Fact]
+    public void Matches_a_listing_without_league_category_when_its_text_names_the_game()
+        => Assert.Equal("401873125", MatchOne(Program("USA Locals: PA | Philadelphia | FOX WTXF", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "NFL Football", "The Eagles host the Seahawks in Week 15 NFL action at Lincoln Financial Field.", "Sports") with { LeagueFromTitle = true }));
+
+    [Fact]
+    public void Ignores_a_generic_listing_without_league_category()
+        => Assert.Null(MatchOne(Program("USA Locals: PA | Philadelphia | FOX WTXF", "2026-12-19T22:00Z", "2026-12-20T01:00Z", "NFL Football", "Week 15 NFL action.", "Sports") with { LeagueFromTitle = true }));
+
+    [Theory]
+    [InlineData("NFL Football", League.Nfl)]
+    [InlineData("Live: NBA Basketball", League.Nba)]
+    [InlineData("College Football", League.CollegeFootball)]
+    [InlineData("NCAA Basketball", League.CollegeBasketball)]
+    [InlineData("WNBA Basketball", null)]
+    [InlineData("NFL Live", League.Nfl)]
+    [InlineData("Premier League Football", null)]
+    public void Reads_the_league_from_a_title(string title, League? expected)
+        => Assert.Equal(expected, LeagueCategories.FromTitle(title));
+
+    [Fact]
     public void Matches_team_channel_title()
         => Assert.Equal("401873125", MatchOne(Program("NFL: Philadelphia Eagles", "2026-12-19T22:00Z", "2026-12-20T01:15Z", "NFL: Philadelphia Eagles vs Seattle Seahawks", "National Football League. Seattle Seahawks at Philadelphia Eagles.", Nfl)));
 

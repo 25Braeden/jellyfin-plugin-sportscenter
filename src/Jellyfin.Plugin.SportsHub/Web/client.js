@@ -224,7 +224,7 @@
     h.appendChild(logos);
     h.appendChild(el('div', 'shub-shade'));
     var info = el('div', 'shub-info');
-    info.appendChild(el('div', 'shub-kicker', g.League + ' · ' + (g.Note || 'Featured game')));
+    info.appendChild(el('div', 'shub-kicker', g.League + ' · ' + (g.Favorite ? 'Your team' : (g.Note || 'Featured game'))));
     var h1 = el('h1', 'shub-display');
     h1.appendChild(document.createTextNode(name(g.Away) + ' '));
     h1.appendChild(el('small', null, 'at'));
