@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/25Braeden/jellyfin-plugin-sportscenter/main/assets/sportshub.png",
     "versions": [
       {
+        "version": "0.2.1.0",
+        "changelog": "Live Sports: only signed-in users with the channel can play a game, provider addresses stay on the server, and one user's view no longer hides games from others.",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/25Braeden/jellyfin-plugin-sportscenter/releases/download/v0.2.1.0/SportsHub_0.2.1.0_jellyfin-12.2.zip",
+        "checksum": "b5b0bf088db1a45f201772b30d40064a",
+        "timestamp": "2026-12-20T00:23:18Z"
+      },
+      {
         "version": "0.2.0.0",
         "changelog": "The sports design now shows inside the Live Sports library and on the home screen in the web and phone apps. New game tiles with logos and scores in every app. Fixes On now showing empty after opening a league.",
         "targetAbi": "12.2.0.0",
