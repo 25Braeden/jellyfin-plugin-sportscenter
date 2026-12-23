@@ -30,19 +30,27 @@ public class LeagueLineupWriterTests
     }
 
     [Fact]
-    public void XmlTv_has_games_with_league_categories_and_untagged_fillers()
+    public void XmlTv_has_games_with_league_categories_and_no_filler_between_them()
     {
         var from = DateTimeOffset.Parse("2026-12-19T20:00Z", System.Globalization.CultureInfo.InvariantCulture);
-        var xml = LeagueLineupWriter.WriteXmlTv(Channels(), from, from.AddHours(12), TimeZoneInfo.Utc, m => m.Game.Home.LogoUrl);
+        var xml = LeagueLineupWriter.WriteXmlTv(Channels(), from, from.AddHours(12), m => m.Game.Home.LogoUrl);
         var doc = XDocument.Parse(xml);
         var nfl1 = doc.Root!.Elements("programme").Where(p => (string?)p.Attribute("channel") == "sportshub.nfl.1").ToList();
 
-        Assert.Equal("Up next: Seahawks at Eagles at 10:00 PM", (string?)nfl1[0].Element("title"));
-        Assert.Empty(nfl1[0].Elements("category"));
-        Assert.Equal("Seahawks at Eagles", (string?)nfl1[1].Element("title"));
-        Assert.Equal(["Sports", "Football", "NFL"], nfl1[1].Elements("category").Select(c => c.Value));
-        Assert.Equal("20261219220000 +0000", (string?)nfl1[1].Attribute("start"));
-        Assert.NotNull(nfl1[1].Element("live"));
+        Assert.All(doc.Root.Elements("programme"), p => Assert.Contains("Sports", p.Elements("category").Select(c => c.Value)));
+        Assert.Equal("Seahawks at Eagles", (string?)nfl1[0].Element("title"));
+        Assert.Equal(["Sports", "Football", "NFL"], nfl1[0].Elements("category").Select(c => c.Value));
+        Assert.Equal("20261219220000 +0000", (string?)nfl1[0].Attribute("start"));
+        Assert.NotNull(nfl1[0].Element("live"));
+        Assert.Equal(2, doc.Root.Elements("channel").Count());
+    }
+
+    [Fact]
+    public void XmlTv_keeps_channels_that_have_no_games()
+    {
+        var from = DateTimeOffset.Parse("2026-12-25T20:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        var doc = XDocument.Parse(LeagueLineupWriter.WriteXmlTv(Channels(), from, from.AddHours(12), m => null));
+        Assert.Empty(doc.Root!.Elements("programme"));
         Assert.Equal(2, doc.Root.Elements("channel").Count());
     }
 }

@@ -72,24 +72,21 @@ public static class LeagueLineupWriter
     }
 
     /// <summary>
-    /// Writes the XMLTV guide. Gaps between games get an "Up next" listing without sports categories, so the
-    /// guide never shows an empty row and the filler never shows up among games.
+    /// Writes the XMLTV guide. Gaps between games stay empty: Jellyfin shows any listing that covers the
+    /// current time as a program in "On Now", so filler text there would look like something to watch.
     /// </summary>
     /// <param name="channels">The league channels.</param>
     /// <param name="from">The start of the guide window.</param>
     /// <param name="to">The end of the guide window.</param>
-    /// <param name="timeZone">The time zone used for times in filler text.</param>
     /// <param name="programImage">Gets a picture for a game, or <c>null</c>.</param>
     /// <returns>The XMLTV document.</returns>
     public static string WriteXmlTv(
         IReadOnlyCollection<LeagueChannel> channels,
         DateTimeOffset from,
         DateTimeOffset to,
-        TimeZoneInfo timeZone,
         Func<MatchedGame, string?> programImage)
     {
         ArgumentNullException.ThrowIfNull(channels);
-        ArgumentNullException.ThrowIfNull(timeZone);
         ArgumentNullException.ThrowIfNull(programImage);
 
         var settings = new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false), OmitXmlDeclaration = false };
@@ -113,21 +110,9 @@ public static class LeagueLineupWriter
 
             foreach (var c in channels)
             {
-                var cursor = from;
                 foreach (var e in c.Entries.Where(e => e.End > from && e.Start < to))
                 {
-                    if (e.Start > cursor)
-                    {
-                        WriteFiller(w, c, cursor, e.Start, "Up next: " + e.Match.Game.Title + " at " + LocalTime(e.Start, timeZone));
-                    }
-
                     WriteGame(w, c, e, programImage(e.Match));
-                    cursor = e.End;
-                }
-
-                if (cursor < to)
-                {
-                    WriteFiller(w, c, cursor, to, "No more " + c.League.DisplayName() + " games scheduled");
                 }
             }
 
@@ -171,21 +156,7 @@ public static class LeagueLineupWriter
         w.WriteEndElement();
     }
 
-    private static void WriteFiller(XmlWriter w, LeagueChannel c, DateTimeOffset start, DateTimeOffset stop, string title)
-    {
-        w.WriteStartElement("programme");
-        w.WriteAttributeString("start", start.ToString(XmlTvTime, CultureInfo.InvariantCulture).Replace(":", string.Empty, StringComparison.Ordinal));
-        w.WriteAttributeString("stop", stop.ToString(XmlTvTime, CultureInfo.InvariantCulture).Replace(":", string.Empty, StringComparison.Ordinal));
-        w.WriteAttributeString("channel", c.Id);
-        w.WriteElementString("title", title);
-        w.WriteElementString("desc", "This channel switches to the next " + c.League.DisplayName() + " game on its own.");
-        w.WriteEndElement();
-    }
-
     private static string Ranked(TeamInfo t) => t.Rank is int r ? "#" + r.ToString(CultureInfo.InvariantCulture) + " " + t.ShortName : t.ShortName;
-
-    private static string LocalTime(DateTimeOffset t, TimeZoneInfo zone)
-        => TimeZoneInfo.ConvertTime(t, zone).ToString("h:mm tt", CultureInfo.InvariantCulture);
 
     private sealed class Utf8StringWriter : StringWriter
     {

@@ -102,7 +102,6 @@ public class LeagueChannelsController : ControllerBase
             snapshot.Channels,
             from,
             now + SportsSnapshotService.LookAhead,
-            SportsSnapshotService.Zone(config),
             m => m.Game.Home.LogoUrl);
         return Content(xml, MediaTypeNames.Application.Xml, Encoding.UTF8);
     }
