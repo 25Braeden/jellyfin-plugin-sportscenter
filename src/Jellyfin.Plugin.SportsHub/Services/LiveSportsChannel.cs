@@ -224,7 +224,7 @@ public sealed class LiveSportsChannel : IChannel, IRequiresMediaInfoCallback, IH
         {
             Id = key.ToString(),
             Name = name,
-            Overview = g.League.DisplayName() + " · " + when + " · " + airing.ChannelName + (g.Note is null ? string.Empty : " · " + g.Note)
+            Overview = g.League.DisplayName() + " · " + when + " · " + ChannelLabel.For(airing.ChannelName, g) + (g.Note is null ? string.Empty : " · " + g.Note)
                 + (g.Venue is null ? string.Empty : ". " + g.Venue + "."),
             Type = ChannelItemType.Media,
             MediaType = ChannelMediaType.Video,

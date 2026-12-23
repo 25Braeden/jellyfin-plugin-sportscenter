@@ -378,6 +378,34 @@
     return { path: (q < 0 ? h : h.slice(0, q)).replace(/^#!?\/?/, '').replace(/\.html$/, ''), params: new URLSearchParams(q < 0 ? '' : h.slice(q + 1)) };
   }
 
+  function hasLive() { return !!state.data && state.data.Live.some(function (r) { return r.Games.length; }); }
+
+  // The row goes under My Media while a game is live, and otherwise under Continue Watching, if there is any.
+  // Home's rows load one by one, so this runs again as they appear, and when games start and end.
+  function placeHome(home) {
+    var after = home.querySelector(':scope > .section0');
+    if (!hasLive()) {
+      // Next Up reloads on the same events, but its title links to a page of its own.
+      var resume = Array.prototype.filter.call(home.querySelectorAll(':scope > .verticalSection:not(.hide):not(.shub)'), function (s) {
+        return s.querySelector('.itemsContainer[data-monitor^="videoplayback"] > .card') && !s.querySelector('.sectionTitleContainer a');
+      })[0];
+      if (resume && !(after && resume.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING)) { after = resume; }
+    }
+    var root = home.querySelector(':scope > .shub');
+    var next = after ? after.nextSibling : home.firstChild;
+    if (!root) {
+      root = make('shub-home verticalSection');
+      home.insertBefore(root, next);
+      fill(root);
+    } else if (next !== root && !root.contains(document.activeElement)) {
+      // Moving an element resets how far its row was scrolled.
+      var row = root.querySelector('.shub-row');
+      var left = row ? row.scrollLeft : 0;
+      home.insertBefore(root, next);
+      if (row) { row.scrollLeft = left; }
+    }
+  }
+
   // Makes the page match where the app is now. Safe to run at any time, as often as needed.
   function tick() {
     var api = window.ApiClient;
@@ -408,12 +436,7 @@
       if (v.parentNode !== home && v.parentNode !== library) { remove(v); }
     });
 
-    if (home && !home.querySelector(':scope > .shub')) {
-      var first = home.querySelector(':scope > .section0');
-      var r = make('shub-home verticalSection');
-      home.insertBefore(r, first ? first.nextSibling : home.firstChild);
-      fill(r);
-    }
+    if (home) { placeHome(home); }
     if (library) {
       if (!library.querySelector(':scope > .shub')) {
         var l = make('shub-library');

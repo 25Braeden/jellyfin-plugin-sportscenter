@@ -84,7 +84,7 @@ public sealed class HomeGame
             Venue = g.Venue,
             Note = g.Note,
             ChannelId = airing.ChannelId,
-            ChannelName = airing.ChannelName,
+            ChannelName = ChannelLabel.For(airing.ChannelName, g),
             LeagueChannel = leagueChannel,
             Airings = airings,
             GameItemId = gameItemId,

@@ -117,9 +117,9 @@ public class SportsHomeController : ControllerBase
             }
 
             var isLive = match.Game.State == GameState.Live;
-            HomeSource[] choices = isLive
-                ? [.. _sources.Choices(match, visible).Select(a => new HomeSource(a.ChannelId, a.ChannelName, _sources.QualityLabel(a.ChannelId)))]
-                : [];
+            var offered = isLive ? _sources.Choices(match, visible) : [];
+            var labels = ChannelLabel.ForList([.. offered.Select(a => a.ChannelName)]);
+            HomeSource[] choices = [.. offered.Select((a, i) => new HomeSource(a.ChannelId, labels[i], _sources.QualityLabel(a.ChannelId)))];
             var leagueChannel = snapshot.Channels.FirstOrDefault(c => c.At(now)?.Match.Game.Id == match.Game.Id);
             var game = HomeGame.From(match, airing, match.Airings.Count, leagueChannel?.Name, isLive ? _items.Find(match, group) : null, choices);
             game.Favorite = favorites.Includes(match.Game);
